@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendar</title>
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f7fa; color: #333; padding: 15px; display: flex; justify-content: center; }
+        .calendar-container { background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 1600px; height: 100%; padding: 15px 20px; box-sizing: border-box; display: flex; flex-direction: column; }
+        .header { display: flex; align-items: center; margin-bottom: 15px; position: relative; }
+        .month-title-wrap { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; }
+        .header h2 { margin: 0; font-size: 24px; color: #2c3e50; }
+        #saveIcon { cursor: pointer; transition: all 0.2s; user-select: none; stroke: #000; color: #000; }
+        #saveIcon:hover { transform: scale(1.15); stroke: #333; color: #333; }
+        #saveIcon:active { transform: scale(0.9); }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; cursor: pointer; outline: none; }
+        button:focus { border-color: #4CAF50; box-shadow: 0 0 5px rgba(76, 175, 80, 0.2); }
+        button.action-btn { background-color: #4CAF50; color: white; border: none; transition: background-color 0.2s, transform 0.1s; font-weight: 500; }
+        button.action-btn:hover { background-color: #45a049; }
+        button.action-btn:active { transform: scale(0.98); }
+        button.nav-btn { background-color: #f8f9fa; color: #333; border: 1px solid #ddd; }
+        button.nav-btn:hover { background-color: #e9ecef; }
+        
+        /* 다중 선택 멤버 태그 UI */
+        .member-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+            padding: 12px;
+            background-color: #fdfdfd;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            align-items: center;
+        }
+        .member-tag {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            background-color: #fff;
+            color: #555;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .member-tag:hover { background-color: #f0f0f0; }
+        /* JS에서 멤버 색상을 CSS 변수로 주입(--tag-color) */
+        .member-tag.active {
+            background-color: var(--tag-color);
+            color: white;
+            border-color: var(--tag-color);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        }
+        .member-tag.select-all {
+            border-style: dashed;
+            background-color: #e9ecef;
+        }
+
+        /* 간격을 없애고 심플하게 만들기 위한 CSS 변경 */
+        .grid { 
+            flex: 1; /* 남은 화면 높이를 채우도록 설정 */
+            display: grid; 
+            grid-template-columns: repeat(7, 1fr); 
+            gap: 0; 
+            border-top: 1px solid #ddd; 
+            border-left: 1px solid #ddd; 
+            min-height: 0; /* flex item이 줄어들 수 있도록 허용 */
+        }
+        .day-name { 
+            text-align: center; 
+            font-weight: 600; 
+            padding: 8px 0; 
+            background-color: #f8f9fa; 
+            color: #495057; 
+            border-right: 1px solid #ddd; 
+            border-bottom: 1px solid #ddd; 
+        }
+        .day { 
+            padding: 4px; 
+            background-color: #fff; 
+            border-right: 1px solid #ddd; 
+            border-bottom: 1px solid #ddd; 
+            position: relative; 
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            overflow-y: auto; /* 일정이 많으면 셀 내부에서 스크롤 */
+            min-height: 0; /* grid item이 줄어들 수 있도록 허용 */
+        }
+        /* 스크롤바 디자인 */
+        .day::-webkit-scrollbar { width: 5px; }
+        .day::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 3px; }
+        .day:hover { background-color: #fdfdfd; }
+        .day.other-month { background-color: #fafafa; color: #adb5bd; }
+        .day.other-month .event { opacity: 0.6; }
+        .day.today { 
+            font-weight: bold; 
+            color: #d32f2f; 
+            box-shadow: inset 0 0 0 3px #d32f2f;
+            z-index: 10;
+        }
+        .day-top-bar { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .day .date-num { font-weight: 600; font-size: 14px; padding: 2px 4px; }
+        .memo-icon { cursor: help; margin-top: 2px; margin-right: 2px; display: flex; align-items: center; }
+        .memo-icon svg { transition: transform 0.2s; }
+        .memo-icon:hover svg { transform: scale(1.2); }
+        
+        .sticky-bar {
+            z-index: 20;
+            height: 22px;
+            line-height: 22px;
+            font-size: 12px;
+            color: #333;
+            font-weight: bold;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            align-self: start;
+            text-align: center;
+        }
+        .sticky-bar:hover { filter: brightness(0.95); }
+
+        
+        .event { 
+            margin-bottom: 3px; 
+            padding: 4px 6px; 
+            border-radius: 4px; 
+            font-size: 12px; 
+            cursor: pointer; 
+            white-space: nowrap; 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1); 
+            color: #fff;
+            text-shadow: 0px 0px 2px rgba(0,0,0,0.4);
+            font-weight: 500;
+        }
+        .event:hover { filter: brightness(0.95); }
+
+        /* Sticky Memo Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 1000; display: none; }
+        .sticky-note { background: #fff9c4; width: 320px; padding: 15px; border-radius: 2px; box-shadow: 2px 4px 12px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 10px; position: absolute; top: 50%; left: 50%; margin-top: -140px; margin-left: -160px; }
+        .sticky-note::before { content: ''; position: absolute; top: -12px; left: 50%; transform: translateX(-50%) rotate(-2deg); width: 100px; height: 25px; background: rgba(255, 255, 255, 0.5); box-shadow: 0 1px 2px rgba(0,0,0,0.1); z-index: 2; transform-origin: center; }
+        .sticky-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #5d4037; font-size: 15px; z-index: 3; cursor: grab; }
+        .sticky-header:active { cursor: grabbing; }
+        .sticky-header button { background: none; border: none; font-size: 24px; cursor: pointer; color: #5d4037; padding: 0; line-height: 1; outline: none; }
+        .sticky-header button:hover { color: #d32f2f; }
+        #memoTextarea { width: 100%; height: 180px; border: none; background: transparent; font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 14px; color: #333; outline: none; box-sizing: border-box; line-height: 1.5; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+        #memoTextarea:empty:before { content: attr(data-placeholder); color: rgba(51, 51, 51, 0.5); pointer-events: none; }
+        .sticky-footer { display: flex; justify-content: space-between; margin-top: 5px; }
+        .sticky-footer button { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; transition: opacity 0.2s; }
+        .sticky-footer button:hover { opacity: 0.8; }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-danger { background: #f44336; color: white; }
+        .hdr-icon-btn { background: none; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px; cursor: pointer; color: #475569; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; transition: all 0.15s; }
+        .hdr-icon-btn:hover { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+<div class="calendar-container">
+    <div class="header">
+        <div class="controls">
+            <button class="nav-btn" id="prevMonth">&lt; 이전달</button>
+            <button class="nav-btn" id="nextMonth">다음달 &gt;</button>
+            <button class="nav-btn" id="todayBtn">오늘</button>
+        </div>
+        <div class="month-title-wrap">
+            <svg id="saveIcon" class="cursor-pointer" style="width: 32px; height: 32px; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="서버에 저장 (default_calender.json / calender_sticky.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="32" height="32" rx="4" /><line x1="16" y1="4" x2="16" y2="14" /><line x1="32" y1="4" x2="32" y2="14" /><line x1="8" y1="20" x2="40" y2="20" /><rect x="14" y="26" width="6" height="6" fill="currentColor" stroke="none" /><rect x="28" y="26" width="6" height="6" fill="currentColor" stroke="none" /></svg>
+            <h2 id="monthYear">Year Month</h2>
+        </div>
+        <div class="right-controls" style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+            <input type="file" id="importCalInput" accept=".json" style="display:none;">
+            <button type="button" id="importCalBtn" class="hdr-icon-btn" title="JSON 불러오기">📂 불러오기</button>
+            <button type="button" id="exportCalBtn" class="hdr-icon-btn" title="JSON 저장">💾 저장</button>
+            <svg id="toggleStickyIcon" class="cursor-pointer" style="width: 32px; height: 32px; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="메모 표시 켜기/끄기" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>
+            </svg>
+        </div>
+    </div>
+    
+    <div class="member-filters" id="memberFilters">
+        <span style="font-size: 13px; color: #888; margin-top: 5px;">멤버 데이터 로딩중...</span>
+    </div>
+
+    <div class="grid" id="calendarGrid"></div>
+</div>
+
+<div id="memoModal" class="modal-overlay" style="display:none;">
+    <div class="sticky-note">
+        <div class="sticky-header">
+            <span id="memoDateTitle">메모</span>
+            <button id="closeMemoBtn" title="닫기">&times;</button>
+        </div>
+        <div style="display:flex; gap:10px; font-size:12px; color:#555;">
+            <input type="date" id="memoStartDate" style="flex:1; padding:2px; border:1px solid #ccc; border-radius:3px; outline:none;">
+            <span style="align-self:center;">~</span>
+            <input type="date" id="memoEndDate" style="flex:1; padding:2px; border:1px solid #ccc; border-radius:3px; outline:none;">
+            <input type="color" id="memoColor" value="#ffeb3b" style="width:30px; height:24px; padding:0; border:none; cursor:pointer;" title="메모 색상">
+        </div>
+        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요... (드래그 후 우클릭: 취소선)"></div>
+        <div class="sticky-footer">
+            <button id="deleteMemoBtn" class="btn-danger">삭제</button>
+            <button id="saveMemoBtn" class="btn-primary">저장</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const state = {
+        currentDate: new Date(),
+        data: null,
+        selectedMemberIds: new Set(),
+        memberColors: {},
+        showStickies: false
+    };
+
+    let currentMemoDate = null;
+    let currentMemoId = null;
+    let isDraggingModal = false;
+    let modalStartX = 0, modalStartY = 0, modalStartLeft = 0, modalStartTop = 0;
+    const colors = ['#2196F3', '#4CAF50', '#FF9800', '#9C27B0', '#00BCD4', '#8BC34A', '#3F51B5', '#FFC107', '#009688', '#673AB7', '#CDDC39', '#03A9F4', '#795548', '#607D8B', '#00E676', '#D500F9'];
+
+    const DOM = {
+        monthYear: document.getElementById('monthYear'),
+        grid: document.getElementById('calendarGrid'),
+        memberFilters: document.getElementById('memberFilters'),
+        prevBtn: document.getElementById('prevMonth'),
+        nextBtn: document.getElementById('nextMonth'),
+        todayBtn: document.getElementById('todayBtn'),
+        saveIcon: document.getElementById('saveIcon'),
+        toggleStickyIcon: document.getElementById('toggleStickyIcon')
+    };
+
+    const daysOfWeek = ['일', '월', '화', '수', '목', '금', '토'];
+
+    async function init() {
+        bindEvents();
+        await loadData();
+        renderCalendar();
+    }
+
+    function stripHtml(html) {
+        if (!html) return '';
+        return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+    }
+
+    function formatHtmlLine(html) {
+        if (!html) return '';
+        return html.replace(/<br\s*\/?>/gi, ' ').replace(/<div[^>]*>/gi, ' ').replace(/<\/div>/gi, ' ').replace(/&nbsp;/g, ' ').trim();
+    }
+
+    function showToast(message, isError = false) {
+        const old = document.getElementById('_saveToast');
+        if (old) old.remove();
+        const toast = document.createElement('div');
+        toast.id = '_saveToast';
+        toast.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999999;padding:12px 20px;border-radius:10px;font-size:0.9rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,0.18);pointer-events:none;transition:opacity 0.4s;opacity:1;' + (isError ? 'background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;' : 'background:#f0fdf4;color:#166534;border:1px solid #86efac;');
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => { if (toast.parentNode) toast.remove(); }, 400); }, 2500);
+    }
+
+    function buildCalPayload() {
+        const selectedMembers = state.data && state.data.members ? state.data.members.filter(m => state.selectedMemberIds.has(m.id)) : [];
+        const memberTasks = state.data && state.data.tasks ? state.data.tasks.filter(t => state.selectedMemberIds.has(t.memberId)) : [];
+        return { members: selectedMembers, tasks: memberTasks };
+    }
+
+    function buildStickyPayload() {
+        return {
+            showStickies: state.showStickies,
+            memos: (state.data && Array.isArray(state.data.memos)) ? state.data.memos : []
+        };
+    }
+
+    function saveToLocal() {
+        try {
+            localStorage.setItem('calender_data', JSON.stringify(buildCalPayload()));
+            localStorage.setItem('calender_sticky_data', JSON.stringify(buildStickyPayload()));
+        } catch (e) {}
+    }
+
+    function openMemoModalForEdit(memo) {
+        if (!memo) return;
+        currentMemoId = memo.id;
+        document.getElementById('memoDateTitle').textContent = '메모 수정';
+        let textToLoad = memo.text || '';
+        if (textToLoad && !textToLoad.includes('<br') && !textToLoad.includes('<div') && textToLoad.includes('\n')) {
+            textToLoad = textToLoad.replace(/\n/g, '<br>');
+        }
+        const editor = document.getElementById('memoTextarea');
+        editor.innerHTML = textToLoad;
+        document.getElementById('memoStartDate').value = memo.startDate;
+        document.getElementById('memoEndDate').value = memo.endDate;
+        document.getElementById('memoColor').value = memo.color || '#ffeb3b';
+
+        const stickyNote = document.querySelector('.sticky-note');
+        stickyNote.style.left = '50%'; stickyNote.style.top = '50%';
+        stickyNote.style.marginLeft = '-160px'; stickyNote.style.marginTop = '-140px';
+        document.getElementById('memoModal').style.display = 'block';
+        editor.focus();
+    }
+
+    function openMemoModalForNew(dateStr) {
+        if (!state.data) state.data = { members: [], tasks: [], memos: [] };
+        if (!Array.isArray(state.data.memos)) state.data.memos = [];
+        currentMemoId = null;
+        document.getElementById('memoDateTitle').textContent = '새 메모 추가';
+        const editor = document.getElementById('memoTextarea');
+        editor.innerHTML = '';
+        document.getElementById('memoStartDate').value = dateStr;
+        document.getElementById('memoEndDate').value = dateStr;
+        document.getElementById('memoColor').value = '#ffeb3b';
+
+        const stickyNote = document.querySelector('.sticky-note');
+        stickyNote.style.left = '50%'; stickyNote.style.top = '50%';
+        stickyNote.style.marginLeft = '-160px'; stickyNote.style.marginTop = '-140px';
+        document.getElementById('memoModal').style.display = 'block';
+        editor.focus();
+    }
+
+    async function loadData() {
+        const ts = Date.now();
+        try {
+            const response = await fetch('default_flow.json?_t=' + ts, { cache: 'no-store' });
+            if (response.ok) {
+                state.data = await response.json();
+            } else {
+                state.data = { members: [], tasks: [] };
+            }
+        } catch (error) { state.data = { members: [], tasks: [] }; }
+
+        let localCalData = null, loadedCalHash = null;
+        let localStickyData = null, loadedStickyHash = null;
+        try {
+            const c = localStorage.getItem('calender_data');
+            if (c) localCalData = JSON.parse(c);
+            loadedCalHash = localStorage.getItem('calender_hash');
+            const s = localStorage.getItem('calender_sticky_data');
+            if (s) localStickyData = JSON.parse(s);
+            loadedStickyHash = localStorage.getItem('calender_sticky_hash');
+        } catch (e) {}
+
+        let applyCalData = null;
+        try {
+            const savedResponse = await fetch('default_calender.json?_t=' + ts, { cache: 'no-store' });
+            if (savedResponse.status === 404) {
+                try {
+                    localStorage.removeItem('calender_data');
+                    localStorage.removeItem('calender_hash');
+                } catch (e) {}
+            } else if (savedResponse.ok) {
+                const serverCalData = await savedResponse.json();
+                const calHash = JSON.stringify(serverCalData);
+                if (!localCalData || loadedCalHash !== calHash) {
+                    applyCalData = serverCalData;
+                    try {
+                        localStorage.setItem('calender_hash', calHash);
+                        localStorage.setItem('calender_data', calHash);
+                    } catch (e) {}
+                } else {
+                    applyCalData = localCalData;
+                }
+            } else {
+                applyCalData = localCalData;
+            }
+        } catch (error) {
+            applyCalData = localCalData;
+        }
+
+        if (applyCalData) {
+            if (applyCalData.members) {
+                if (!state.data.members) state.data.members = [];
+                applyCalData.members.forEach(m => {
+                    if (!state.data.members.find(x => x.id === m.id)) state.data.members.push(m);
+                    state.selectedMemberIds.add(m.id);
+                });
+            }
+            if (applyCalData.tasks) {
+                if (!state.data.tasks) state.data.tasks = [];
+                applyCalData.tasks.forEach(t => { if (!state.data.tasks.find(x => x.id === t.id)) state.data.tasks.push(t); });
+            }
+            if (applyCalData.memos) state.data.memos = applyCalData.memos || [];
+        }
+
+        let applyStickyData = null;
+        try {
+            const stickyResponse = await fetch('calender_sticky.json?_t=' + ts, { cache: 'no-store' });
+            if (stickyResponse.status === 404) {
+                try {
+                    localStorage.removeItem('calender_sticky_data');
+                    localStorage.removeItem('calender_sticky_hash');
+                } catch (e) {}
+            } else if (stickyResponse.ok) {
+                const serverStickyData = await stickyResponse.json();
+                const stickyHash = JSON.stringify(serverStickyData);
+                if (!localStickyData || loadedStickyHash !== stickyHash) {
+                    applyStickyData = serverStickyData;
+                    try {
+                        localStorage.setItem('calender_sticky_hash', stickyHash);
+                        localStorage.setItem('calender_sticky_data', stickyHash);
+                    } catch (e) {}
+                } else {
+                    applyStickyData = localStickyData;
+                }
+            } else {
+                applyStickyData = localStickyData;
+            }
+        } catch (error) {
+            applyStickyData = localStickyData;
+        }
+
+        if (applyStickyData) {
+            if (Array.isArray(applyStickyData)) {
+                state.data.memos = applyStickyData;
+            } else if (typeof applyStickyData === 'object') {
+                if (applyStickyData.memos && Array.isArray(applyStickyData.memos)) {
+                    state.data.memos = applyStickyData.memos;
+                    if (typeof applyStickyData.showStickies !== 'undefined') {
+                        state.showStickies = applyStickyData.showStickies;
+                    }
+                } else {
+                    state.data.memos = { ...state.data.memos, ...applyStickyData };
+                }
+            }
+        }
+
+        // Migrate old object format to array format
+        if (state.data.memos && !Array.isArray(state.data.memos) && typeof state.data.memos === 'object') {
+            const newMemos = [];
+            for (const [dateStr, text] of Object.entries(state.data.memos)) {
+                newMemos.push({
+                    id: 'memo-' + Math.random().toString(36).substr(2, 9),
+                    startDate: dateStr,
+                    endDate: dateStr,
+                    color: '#ffeb3b',
+                    text: text
+                });
+            }
+            state.data.memos = newMemos;
+        } else if (!state.data.memos) {
+            state.data.memos = [];
+        }
+
+        if (state.data.members && state.data.members.length > 0) {
+            state.data.members.forEach((member, index) => state.memberColors[member.id] = colors[index % colors.length]);
+            renderMemberFilters();
+        } else handleNoData();
+        
+        // 토글 아이콘 상태 초기화
+        if (state.showStickies) {
+            DOM.toggleStickyIcon.style.stroke = "currentColor";
+            DOM.toggleStickyIcon.style.opacity = "1";
+        } else {
+            DOM.toggleStickyIcon.style.stroke = "#ccc";
+            DOM.toggleStickyIcon.style.opacity = "0.5";
+        }
+    }
+
+    function handleNoData() {
+        const existingMemos = (state.data && Array.isArray(state.data.memos)) ? state.data.memos : [];
+        state.data = { members: [], tasks: [], memos: existingMemos };
+        DOM.memberFilters.innerHTML = '<span style="font-size: 13px; color: #888;">멤버 데이터 없음</span>';
+    }
+
+    function renderMemberFilters() {
+        DOM.memberFilters.innerHTML = '';
+        const allBtn = document.createElement('div');
+        allBtn.className = 'member-tag select-all';
+        allBtn.textContent = '전체 선택';
+        allBtn.addEventListener('click', () => {
+            if (state.selectedMemberIds.size === state.data.members.length) state.selectedMemberIds.clear();
+            else state.data.members.forEach(m => state.selectedMemberIds.add(m.id));
+            updateMemberTagsUI();
+            saveToLocal();
+            renderCalendar();
+        });
+        DOM.memberFilters.appendChild(allBtn);
+
+        state.data.members.forEach(member => {
+            const tag = document.createElement('div');
+            tag.className = 'member-tag';
+            tag.textContent = member.name;
+            tag.dataset.id = member.id;
+            tag.style.setProperty('--tag-color', state.memberColors[member.id]);
+            tag.addEventListener('click', () => {
+                if (state.selectedMemberIds.has(member.id)) state.selectedMemberIds.delete(member.id);
+                else state.selectedMemberIds.add(member.id);
+                updateMemberTagsUI();
+                saveToLocal();
+                renderCalendar();
+            });
+            DOM.memberFilters.appendChild(tag);
+        });
+        updateMemberTagsUI();
+    }
+
+    function closeMemoModal() {
+        document.getElementById('memoModal').style.display = 'none';
+        currentMemoDate = null;
+    }
+
+    function updateMemberTagsUI() {
+        DOM.memberFilters.querySelectorAll('.member-tag[data-id]').forEach(tag => {
+            const memberId = tag.dataset.id;
+            if (state.selectedMemberIds.has(memberId)) tag.classList.add('active');
+            else tag.classList.remove('active');
+        });
+        const allBtn = DOM.memberFilters.querySelector('.select-all');
+        if (allBtn) {
+            if (state.selectedMemberIds.size > 0 && state.selectedMemberIds.size === state.data.members.length) {
+                allBtn.classList.add('active');
+                allBtn.textContent = '전체 해제';
+            } else {
+                allBtn.classList.remove('active');
+                allBtn.textContent = '전체 선택';
+            }
+        }
+    }
+
+    function bindEvents() {
+        DOM.prevBtn.addEventListener('click', () => { state.currentDate.setMonth(state.currentDate.getMonth() - 1); renderCalendar(); });
+        DOM.nextBtn.addEventListener('click', () => { state.currentDate.setMonth(state.currentDate.getMonth() + 1); renderCalendar(); });
+        DOM.todayBtn.addEventListener('click', () => {
+            state.currentDate = new Date();
+            renderCalendar();
+        });
+        
+        DOM.toggleStickyIcon.addEventListener('click', () => {
+            state.showStickies = !state.showStickies;
+            // 아이콘 색상 변경으로 상태 표시
+            if (state.showStickies) {
+                DOM.toggleStickyIcon.style.stroke = "currentColor";
+                DOM.toggleStickyIcon.style.opacity = "1";
+            } else {
+                DOM.toggleStickyIcon.style.stroke = "#ccc";
+                DOM.toggleStickyIcon.style.opacity = "0.5";
+            }
+            saveToLocal();
+            renderCalendar();
+        });
+
+        DOM.saveIcon.addEventListener('click', saveSelectedMemberData);
+
+        document.getElementById('exportCalBtn').addEventListener('click', () => {
+            const now = new Date();
+            const dStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            const payload = { ...buildCalPayload(), ...buildStickyPayload() };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `calender-${dStr}.json`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('JSON 파일로 내보냈습니다.');
+        });
+        document.getElementById('importCalBtn').addEventListener('click', () => document.getElementById('importCalInput').click());
+        document.getElementById('importCalInput').addEventListener('change', async (e) => {
+            const f = e.target.files[0]; if (!f) return;
+            try {
+                const parsed = JSON.parse(await f.text());
+                if (Array.isArray(parsed)) {
+                    state.data.memos = parsed;
+                } else {
+                    if (parsed.members) {
+                        if (!state.data.members) state.data.members = [];
+                        state.selectedMemberIds.clear();
+                        parsed.members.forEach(m => {
+                            if (!state.data.members.find(x => x.id === m.id)) state.data.members.push(m);
+                            state.selectedMemberIds.add(m.id);
+                        });
+                    }
+                    if (parsed.tasks) {
+                        if (!state.data.tasks) state.data.tasks = [];
+                        parsed.tasks.forEach(t => { if (!state.data.tasks.find(x => x.id === t.id)) state.data.tasks.push(t); });
+                    }
+                    if (Array.isArray(parsed.memos)) state.data.memos = parsed.memos;
+                    if (typeof parsed.showStickies !== 'undefined') {
+                        state.showStickies = parsed.showStickies;
+                        DOM.toggleStickyIcon.style.stroke = state.showStickies ? 'currentColor' : '#ccc';
+                        DOM.toggleStickyIcon.style.opacity = state.showStickies ? '1' : '0.5';
+                    }
+                }
+                if (state.data.members) {
+                    state.data.members.forEach((member, index) => state.memberColors[member.id] = colors[index % colors.length]);
+                    renderMemberFilters();
+                }
+                saveToLocal();
+                renderCalendar();
+                showToast('✅ JSON 데이터를 불러왔습니다.');
+            } catch (err) {
+                showToast('유효한 JSON 파일이 아닙니다.', true);
+            }
+            e.target.value = '';
+        });
+
+        document.getElementById('closeMemoBtn').addEventListener('click', closeMemoModal);
+        document.getElementById('memoModal').addEventListener('mousedown', (e) => { if(e.target === document.getElementById('memoModal')) closeMemoModal(); });
+        
+        // 모달 드래그 기능 구현
+        const stickyHeader = document.querySelector('.sticky-header');
+        const stickyNote = document.querySelector('.sticky-note');
+        stickyHeader.addEventListener('mousedown', (e) => {
+            if (e.target.tagName.toLowerCase() === 'button') return;
+            isDraggingModal = true;
+            modalStartX = e.clientX;
+            modalStartY = e.clientY;
+            const rect = stickyNote.getBoundingClientRect();
+            stickyNote.style.marginLeft = '0px';
+            stickyNote.style.marginTop = '0px';
+            stickyNote.style.left = rect.left + 'px';
+            stickyNote.style.top = rect.top + 'px';
+            modalStartLeft = rect.left;
+            modalStartTop = rect.top;
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isDraggingModal) return;
+            const dx = e.clientX - modalStartX;
+            const dy = e.clientY - modalStartY;
+            stickyNote.style.left = `${modalStartLeft + dx}px`;
+            stickyNote.style.top = `${modalStartTop + dy}px`;
+        });
+        document.addEventListener('mouseup', () => { isDraggingModal = false; });
+
+        document.getElementById('saveMemoBtn').addEventListener('click', () => {
+            const editor = document.getElementById('memoTextarea');
+            const plain = editor.textContent.trim();
+            const text = plain ? editor.innerHTML : '';
+            const startDate = document.getElementById('memoStartDate').value;
+            const endDate = document.getElementById('memoEndDate').value || startDate;
+            const color = document.getElementById('memoColor').value;
+            
+            if (!state.data.memos) state.data.memos = [];
+            
+            if (currentMemoId) {
+                // Update existing
+                const memo = state.data.memos.find(m => m.id === currentMemoId);
+                if (memo) {
+                    if (text === '') {
+                        state.data.memos = state.data.memos.filter(m => m.id !== currentMemoId);
+                    } else {
+                        memo.text = text;
+                        memo.startDate = startDate;
+                        memo.endDate = endDate;
+                        memo.color = color;
+                    }
+                }
+            } else {
+                // Create new
+                if (text !== '') {
+                    state.data.memos.push({
+                        id: 'memo-' + Math.random().toString(36).substr(2, 9),
+                        text: text,
+                        startDate: startDate,
+                        endDate: endDate,
+                        color: color
+                    });
+                }
+            }
+            saveToLocal();
+            closeMemoModal();
+            renderCalendar();
+        });
+        document.getElementById('deleteMemoBtn').addEventListener('click', () => {
+            if (state.data.memos && currentMemoId) {
+                state.data.memos = state.data.memos.filter(m => m.id !== currentMemoId);
+            }
+            saveToLocal();
+            closeMemoModal();
+            renderCalendar();
+        });
+        document.getElementById('memoTextarea').addEventListener('contextmenu', (e) => {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0 && !sel.isCollapsed) {
+                const range = sel.getRangeAt(0);
+                if (e.currentTarget.contains(range.commonAncestorContainer)) {
+                    e.preventDefault();
+                    document.execCommand('strikeThrough', false, null);
+                }
+            }
+        });
+    }
+
+    function renderCalendar() {
+        const year = state.currentDate.getFullYear();
+        const month = state.currentDate.getMonth();
+        DOM.monthYear.textContent = `${year}년 ${month + 1}월`;
+        DOM.grid.innerHTML = '';
+        daysOfWeek.forEach(day => {
+            const el = document.createElement('div');
+            el.className = 'day-name';
+            el.textContent = day;
+            DOM.grid.appendChild(el);
+        });
+
+        const firstDayOfMonth = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+        const totalCells = firstDayOfMonth + daysInMonth;
+        const nextDays = (7 - (totalCells % 7)) % 7;
+        const totalGridCells = totalCells + nextDays;
+        const weeksCount = totalGridCells / 7;
+        
+        DOM.grid.style.gridTemplateRows = `auto repeat(${weeksCount}, 1fr)`;
+        
+        // --- 1. Generate Days Array ---
+        const calendarDays = [];
+        for (let i = firstDayOfMonth - 1; i >= 0; i--) calendarDays.push({ y: year, m: month - 1, d: daysInPrevMonth - i, isOther: true });
+        for (let i = 1; i <= daysInMonth; i++) calendarDays.push({ y: year, m: month, d: i, isOther: false });
+        if (nextDays < 7 && nextDays > 0) {
+            for (let i = 1; i <= nextDays; i++) calendarDays.push({ y: year, m: month + 1, d: i, isOther: true });
+        }
+        
+        calendarDays.forEach(day => {
+            const d = new Date(day.y, day.m, day.d);
+            day.dateStr = `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')}`;
+            day.maxTrack = -1;
+        });
+
+        // --- 2. Calculate Sticky Tracks & Segments ---
+        const segments = [];
+        if (state.showStickies && state.data && Array.isArray(state.data.memos)) {
+            const viewStart = calendarDays[0].dateStr;
+            const viewEnd = calendarDays[calendarDays.length - 1].dateStr;
+            const visibleMemos = state.data.memos.filter(m => m.endDate >= viewStart && m.startDate <= viewEnd)
+                .sort((a, b) => a.startDate.localeCompare(b.startDate) || (new Date(b.endDate) - new Date(a.endDate)));
+                
+            const occupied = {};
+            calendarDays.forEach(day => occupied[day.dateStr] = []);
+            
+            visibleMemos.forEach(memo => {
+                const spanDays = calendarDays.filter(day => day.dateStr >= memo.startDate && day.dateStr <= memo.endDate);
+                if (spanDays.length === 0) return;
+                
+                let track = 0;
+                while (track < 5) {
+                    let isFree = true;
+                    for (let day of spanDays) {
+                        if (occupied[day.dateStr][track]) {
+                            isFree = false; break;
+                        }
+                    }
+                    if (isFree) break;
+                    track++;
+                }
+                
+                if (track < 5) { // Limit to 5 tracks per day
+                    spanDays.forEach(day => {
+                        occupied[day.dateStr][track] = true;
+                        day.maxTrack = Math.max(day.maxTrack, track);
+                    });
+                    
+                    let currentWeek = -1;
+                    spanDays.forEach(day => {
+                        const dayIndex = calendarDays.indexOf(day);
+                        const weekIndex = Math.floor(dayIndex / 7);
+                        const colIndex = (dayIndex % 7) + 1;
+                        
+                        if (weekIndex !== currentWeek) {
+                            if (currentWeek !== -1) segments[segments.length - 1].endCol = 7;
+                            currentWeek = weekIndex;
+                            segments.push({ memo, weekIndex, startCol: colIndex, endCol: colIndex, track, isStart: day.dateStr === memo.startDate || segments.filter(s => s.memo.id === memo.id).length === 0 });
+                        } else {
+                            segments[segments.length - 1].endCol = colIndex;
+                        }
+                    });
+                    if (segments.length > 0) {
+                        segments[segments.length - 1].isEnd = spanDays[spanDays.length - 1].dateStr === memo.endDate;
+                    }
+                }
+            });
+        }
+
+        // --- 3. Render Cells & Stickies ---
+        calendarDays.forEach((day, index) => {
+            createDayCell(day.y, day.m, day.d, day.isOther, day.maxTrack, index);
+        });
+        
+        segments.forEach(seg => {
+            const bar = document.createElement('div');
+            bar.className = 'sticky-bar';
+            bar.style.gridRow = seg.weekIndex + 2;
+            bar.style.gridColumn = `${seg.startCol} / ${seg.endCol + 1}`;
+            bar.style.marginTop = `${30 + seg.track * 24}px`; // 30px offsets the date number
+            bar.style.backgroundColor = seg.memo.color || '#ffeb3b';
+            
+            if (seg.isStart) {
+                bar.style.borderTopLeftRadius = '4px';
+                bar.style.borderBottomLeftRadius = '4px';
+                bar.style.borderLeft = '3px solid rgba(0,0,0,0.3)';
+            } else {
+                bar.style.marginLeft = '-4px'; // Connect seamlessly with previous cell
+            }
+            if (seg.isEnd) {
+                bar.style.borderTopRightRadius = '4px';
+                bar.style.borderBottomRightRadius = '4px';
+            } else {
+                bar.style.marginRight = '-4px'; // Connect seamlessly with next cell
+            }
+            
+            bar.innerHTML = formatHtmlLine(seg.memo.text) || '새 메모';
+            bar.title = `[Sticky] ${stripHtml(seg.memo.text)}`;
+            
+            // Events
+            bar.draggable = true;
+            bar.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', seg.memo.id);
+                e.dataTransfer.effectAllowed = 'move';
+                e.stopPropagation();
+            });
+            bar.addEventListener('contextmenu', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                state.data.memos.push({ ...seg.memo, id: 'memo-' + Math.random().toString(36).substr(2, 9) });
+                saveToLocal();
+                renderCalendar();
+            });
+            bar.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openMemoModalForEdit(seg.memo);
+            });
+            
+            DOM.grid.appendChild(bar);
+        });
+    }
+
+    function createDayCell(year, month, date, isOtherMonth, maxTrack = -1, dayIndex = -1) {
+        let d = new Date(year, month, date);
+        let y = d.getFullYear();
+        let m = d.getMonth() + 1;
+        let dd = d.getDate();
+
+        const cellTime = new Date(y, m - 1, dd).getTime();
+        
+        const cell = document.createElement('div');
+        cell.className = `day ${isOtherMonth ? 'other-month' : ''}`;
+        
+        if (dayIndex >= 0) {
+            cell.style.gridRow = Math.floor(dayIndex / 7) + 2;
+            cell.style.gridColumn = (dayIndex % 7) + 1;
+        }
+
+        // 오늘 날짜인지 체크하여 강조 클래스 추가
+        const now = new Date();
+        if (y === now.getFullYear() && m === now.getMonth() + 1 && dd === now.getDate()) {
+            cell.classList.add('today');
+        }
+        
+        // 고유 날짜 문자열 생성 (예: 2026-08-22)
+        const dateStr = `${y}-${m.toString().padStart(2, '0')}-${dd.toString().padStart(2, '0')}`;
+
+        const topBar = document.createElement('div');
+        topBar.className = 'day-top-bar';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'date-num';
+        dateSpan.textContent = dd;
+        topBar.appendChild(dateSpan);
+        
+        // Sticky 끄기(접기) 상태일 때 미니 아이콘 표시
+        if (!state.showStickies && state.data && Array.isArray(state.data.memos)) {
+            const overlappingMemos = state.data.memos.filter(m => dateStr >= m.startDate && dateStr <= m.endDate);
+            if (overlappingMemos.length > 0) {
+                const miniIconsWrap = document.createElement('div');
+                miniIconsWrap.style.display = 'flex';
+                miniIconsWrap.style.gap = '2px';
+                miniIconsWrap.style.alignItems = 'center';
+                miniIconsWrap.style.marginRight = '4px';
+                
+                overlappingMemos.slice(0, 5).forEach(memo => {
+                    const icon = document.createElement('div');
+                    icon.style.width = '12px';
+                    icon.style.height = '12px';
+                    icon.style.backgroundColor = memo.color || '#ffeb3b';
+                    icon.style.border = '1px solid rgba(0,0,0,0.2)';
+                    icon.style.borderRadius = '2px';
+                    icon.style.cursor = 'pointer';
+                    icon.title = `[Sticky] ${stripHtml(memo.text)}`;
+                    
+                    icon.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openMemoModalForEdit(memo);
+                    });
+                    
+                    miniIconsWrap.appendChild(icon);
+                });
+                topBar.appendChild(miniIconsWrap);
+            }
+        }
+        
+        cell.appendChild(topBar);
+        
+        // 마우스 우클릭 시 Sticky 모달 띄우기 (새 메모)
+        cell.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            openMemoModalForNew(dateStr);
+        });
+
+        // 드래그앤드랍 처리 (Drop)
+        cell.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        });
+
+        cell.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const draggedMemoId = e.dataTransfer.getData('text/plain');
+            if (draggedMemoId && state.data.memos) {
+                const memo = state.data.memos.find(m => m.id === draggedMemoId);
+                if (memo) {
+                    const start = new Date(memo.startDate);
+                    const end = new Date(memo.endDate);
+                    const diffTime = Math.abs(end - start);
+                    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+                    
+                    memo.startDate = dateStr;
+                    
+                    const newStart = new Date(dateStr);
+                    newStart.setDate(newStart.getDate() + diffDays);
+                    const newY = newStart.getFullYear();
+                    const newM = (newStart.getMonth() + 1).toString().padStart(2, '0');
+                    const newD = newStart.getDate().toString().padStart(2, '0');
+                    memo.endDate = `${newY}-${newM}-${newD}`;
+                    
+                    saveToLocal();
+                    renderCalendar();
+                }
+            }
+        });
+
+        // 스티키 트랙만큼 빈 공간(Placeholder) 추가하여 태스크가 아래로 밀리도록 함
+        if (maxTrack >= 0) {
+            const placeholder = document.createElement('div');
+            placeholder.style.height = `${(maxTrack + 1) * 24}px`;
+            placeholder.style.flexShrink = '0';
+            cell.appendChild(placeholder);
+        }
+
+        if (state.selectedMemberIds.size > 0 && state.data && state.data.tasks) {
+            // 다중 선택된 멤버들의 일정만 필터링
+            const memberTasks = state.data.tasks.filter(t => state.selectedMemberIds.has(t.memberId));
+            
+            const tasksToday = memberTasks.filter(task => {
+                if (!task.startDate || !task.endDate) return false;
+                
+                const [sy, sm, sd] = task.startDate.split('-');
+                const [ey, em, ed] = task.endDate.split('-');
+                
+                const startTime = new Date(sy, sm - 1, sd).getTime();
+                const endTime = new Date(ey, em - 1, ed).getTime();
+                
+                return cellTime >= startTime && cellTime <= endTime;
+            });
+
+            tasksToday.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+            tasksToday.forEach(task => {
+                const eventEl = document.createElement('div');
+                eventEl.className = 'event';
+                eventEl.style.backgroundColor = state.memberColors[task.memberId] || '#4CAF50';
+                
+                if (task.completed) {
+                    eventEl.style.textDecoration = 'line-through';
+                    eventEl.style.opacity = '0.6';
+                }
+
+                // 여러 멤버가 섞일 수 있으므로 구분을 위해 멤버 이름 추가
+                const memberInfo = state.data.members.find(m => m.id === task.memberId);
+                const memberNameStr = memberInfo ? `[${memberInfo.name}] ` : '';
+                
+                eventEl.textContent = memberNameStr + task.title;
+                eventEl.title = `[${task.startDate} ~ ${task.endDate}] ${memberNameStr}${task.title}`;
+                cell.appendChild(eventEl);
+            });
+        }
+
+        DOM.grid.appendChild(cell);
+    }
+
+    async function saveSelectedMemberData() {
+        saveToLocal();
+        const exportData = buildCalPayload();
+        const stickyPayload = buildStickyPayload();
+        const calStr = JSON.stringify(exportData);
+        const stickyStr = JSON.stringify(stickyPayload);
+
+        try {
+            const response = await fetch('/api/save-calendar', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(exportData, null, 4)
+            });
+            if (!response.ok) throw new Error('서버 오류: ' + response.status);
+
+            const stickyRes = await fetch('/api/save-calendar-sticky', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: stickyStr
+            });
+            if (!stickyRes.ok) throw new Error('Sticky 서버 저장 오류: ' + stickyRes.status);
+
+            try {
+                localStorage.setItem('calender_hash', calStr);
+                localStorage.setItem('calender_data', calStr);
+                localStorage.setItem('calender_sticky_hash', stickyStr);
+                localStorage.setItem('calender_sticky_data', stickyStr);
+            } catch (e) {}
+
+            DOM.saveIcon.style.transform = "scale(1.5)";
+            setTimeout(() => DOM.saveIcon.style.transform = "none", 200);
+            showToast('✅ 서버에 저장되었습니다.');
+            return;
+        } catch (e) {
+            console.warn("서버 저장 실패, 로컬 다운로드로 폴백:", e);
+        }
+
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 4));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", "default_calender.json");
+        document.body.appendChild(downloadAnchorNode); 
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+        showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
+    }
+
+    init();
+
+</script>
+</body>
+</html>

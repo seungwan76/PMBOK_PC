@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+  <script src="sortable.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #1a1a1a;
+      --title-color: #8c8c8c;
+      --hover-bg: #2a2a2a;
+    }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      color: white;
+      user-select: none;
+    }
+
+    .container {
+      width: 600px;
+      padding: 40px;
+    }
+
+    .title {
+      color: var(--title-color);
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 1px;
+      margin-bottom: 30px;
+      text-transform: uppercase;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      transition: color 0.2s ease;
+    }
+
+    .title:hover {
+      color: #a0a0a0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 30px 20px;
+    }
+
+    .app-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      padding: 20px 10px;
+      border-radius: 12px;
+      transition: background-color 0.2s ease;
+      text-decoration: none;
+    }
+
+    .app-item:active {
+      cursor: grabbing;
+    }
+
+    .app-item:hover {
+      background-color: var(--hover-bg);
+    }
+
+    .app-item .icon {
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      height: 64px;
+    }
+
+    .app-item .name {
+      font-size: 16px;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    /* Colors for each app */
+    .app-gantt { color: #6b8fd4; }
+    .app-flow { color: #d99a6c; }
+    .app-calender { color: #d67474; }
+    .app-glist { color: #87b078; }
+    .app-memo { color: #d6ca74; }
+    .app-gantt-simple { color: #74d6c4; }
+    .app-list { color: #9c7fcf; }
+    .app-vv { color: #7cb89f; }
+    .app-wscrum { color: #c4a181; }
+    .app-wcalender { color: #e88ec8; }
+
+    .sortable-ghost {
+      opacity: 0.4;
+    }
+
+    .sortable-drag {
+      background-color: var(--hover-bg);
+      border-radius: 12px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <a href="wcalender.html" class="title">APPLICATIONS</a>
+    <div class="grid" id="app-grid">
+      <!-- App items will be injected here by JS -->
+    </div>
+  </div>
+
+  <script>
+    // App definitions with SVGs
+    const appDefs = {
+      gantt: {
+        id: 'gantt',
+        name: 'Gantt Chart',
+        url: 'gantt.html',
+        className: 'app-gantt',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="8,4 8,40 40,40" />
+                <rect x="14" y="10" width="16" height="6" rx="1" />
+                <rect x="24" y="22" width="16" height="6" rx="1" />
+                <line x1="32" y1="28" x2="32" y2="36" stroke-dasharray="2 4" />
+              </svg>`
+      },
+      flow: {
+        id: 'flow',
+        name: 'Weekly Flow',
+        url: 'flow.html',
+        className: 'app-flow',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="8" width="12" height="12" rx="2" />
+                <rect x="30" y="8" width="12" height="12" rx="2" />
+                <rect x="6" y="28" width="12" height="12" rx="2" />
+                <circle cx="36" cy="34" r="6" />
+                <line x1="18" y1="14" x2="26" y2="14" />
+                <polyline points="22,10 26,14 22,18" />
+                <line x1="12" y1="20" x2="12" y2="28" />
+                <polyline points="8,24 12,28 16,24" />
+                <line x1="36" y1="20" x2="36" y2="28" />
+              </svg>`
+      },
+      calender: {
+        id: 'calender',
+        name: 'Calendar',
+        url: 'calender.html',
+        className: 'app-calender',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="10" width="32" height="32" rx="4" />
+                <line x1="16" y1="4" x2="16" y2="14" />
+                <line x1="32" y1="4" x2="32" y2="14" />
+                <line x1="8" y1="20" x2="40" y2="20" />
+                <rect x="14" y="26" width="6" height="6" fill="currentColor" stroke="none" />
+                <rect x="28" y="26" width="6" height="6" fill="currentColor" stroke="none" />
+              </svg>`
+      },
+      glist: {
+        id: 'glist',
+        name: 'Group List',
+        url: 'glist.html',
+        className: 'app-glist',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10" cy="12" r="4" />
+                <line x1="20" y1="12" x2="40" y2="12" />
+                <circle cx="10" cy="24" r="4" />
+                <line x1="20" y1="24" x2="40" y2="24" />
+                <circle cx="10" cy="36" r="4" />
+                <line x1="20" y1="36" x2="40" y2="36" />
+              </svg>`
+      },
+      memo: {
+        id: 'memo',
+        name: 'Memo',
+        url: 'memo.html',
+        className: 'app-memo',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 6 H30 L38 14 V42 A2 2 0 0 1 36 44 H12 A2 2 0 0 1 10 42 V8 A2 2 0 0 1 12 6 Z" />
+                <polyline points="30,6 30,14 38,14" />
+                <line x1="18" y1="24" x2="30" y2="24" />
+                <line x1="18" y1="32" x2="30" y2="32" />
+              </svg>`
+      },
+      gantt_simple: {
+        id: 'gantt_simple',
+        name: 'Simple Gantt',
+        url: 'gantt_simple.html',
+        className: 'app-gantt-simple',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="8,4 8,40 40,40" />
+                <line x1="14" y1="14" x2="26" y2="14" stroke-width="6" stroke-linecap="round" />
+                <line x1="24" y1="26" x2="36" y2="26" stroke-width="6" stroke-linecap="round" />
+              </svg>`
+      },
+      list: {
+        id: 'list',
+        name: 'List',
+        url: 'list.html',
+        className: 'app-list',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="8" width="8" height="8" rx="2" />
+                <line x1="20" y1="12" x2="40" y2="12" />
+                <rect x="6" y="20" width="8" height="8" rx="2" />
+                <line x1="20" y1="24" x2="40" y2="24" />
+                <rect x="6" y="32" width="8" height="8" rx="2" />
+                <line x1="20" y1="36" x2="40" y2="36" />
+              </svg>`
+      },
+      vv: {
+        id: 'vv',
+        name: 'V&V Tracking',
+        url: 'v_v.html',
+        className: 'app-vv',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="24" cy="24" r="18" />
+                <polyline points="14,24 20,30 34,16" />
+              </svg>`
+      },
+      wscrum: {
+        id: 'wscrum',
+        name: 'Weekly Scrum',
+        url: 'weekly_scrum.html',
+        className: 'app-wscrum',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="10" width="36" height="32" rx="4" />
+                <line x1="14" y1="4" x2="14" y2="14" />
+                <line x1="34" y1="4" x2="34" y2="14" />
+                <line x1="6" y1="20" x2="42" y2="20" />
+                <rect x="14" y="26" width="4" height="4" fill="currentColor" stroke="none" />
+                <rect x="22" y="26" width="4" height="4" fill="currentColor" stroke="none" />
+                <rect x="30" y="26" width="4" height="4" fill="currentColor" stroke="none" />
+                <rect x="14" y="32" width="4" height="4" fill="currentColor" stroke="none" />
+                <rect x="22" y="32" width="4" height="4" fill="currentColor" stroke="none" />
+                <rect x="30" y="32" width="4" height="4" fill="currentColor" stroke="none" />
+              </svg>`
+      },
+      wcalender: {
+        id: 'wcalender',
+        name: 'W-Calendar',
+        url: 'wcalender.html',
+        className: 'app-wcalender',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="10" width="32" height="32" rx="4" />
+                <line x1="16" y1="4" x2="16" y2="14" />
+                <line x1="32" y1="4" x2="32" y2="14" />
+                <line x1="8" y1="20" x2="40" y2="20" />
+                <line x1="8" y1="28" x2="40" y2="28" />
+                <line x1="16" y1="20" x2="16" y2="42" />
+                <line x1="24" y1="20" x2="24" y2="42" />
+                <line x1="32" y1="20" x2="32" y2="42" />
+              </svg>`
+      }
+    };
+
+    // Default order (wcalender는 타이틀 클릭으로 진입)
+    const defaultOrder = ['gantt', 'flow', 'calender', 'glist', 'memo', 'gantt_simple', 'list', 'vv', 'wscrum'];
+    let currentOrder = [];
+
+    const gridEl = document.getElementById('app-grid');
+
+    function renderApps(order) {
+      gridEl.innerHTML = '';
+      order.forEach(id => {
+        const app = appDefs[id];
+        if (!app) return; // ignore unknown
+        
+        const el = document.createElement('a');
+        el.href = app.url;
+        el.className = 'app-item ' + app.className;
+        el.dataset.id = app.id;
+        
+        el.innerHTML = `
+          <div class="icon">${app.svg}</div>
+          <div class="name">${app.name}</div>
+        `;
+        
+        // Make sure clicking goes to URL, unless we were dragging
+        let isDragging = false;
+        el.addEventListener('mousedown', () => { isDragging = false; });
+        el.addEventListener('mousemove', () => { isDragging = true; });
+        el.addEventListener('click', (e) => {
+          if (isDragging) {
+            e.preventDefault();
+          }
+        });
+        
+        gridEl.appendChild(el);
+      });
+    }
+
+    let saveTimeout = null;
+
+    function saveOrderLocal() {
+      try { localStorage.setItem('index_order_data', JSON.stringify(currentOrder)); } catch (e) {}
+    }
+
+    async function saveOrder() {
+      saveOrderLocal();
+      const orderStr = JSON.stringify(currentOrder);
+      try {
+        const res = await fetch('/api/save-index', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: orderStr
+        });
+        if (res.ok) {
+          try { localStorage.setItem('index_order_hash', orderStr); } catch (e) {}
+        }
+        console.log('Order saved:', currentOrder);
+      } catch (err) {
+        console.error('Failed to save order:', err);
+      }
+    }
+
+    function normalizeOrder(data) {
+      if (Array.isArray(data) && data.length > 0) {
+        const newOrder = data.filter(id => appDefs[id]);
+        const missing = defaultOrder.filter(id => !newOrder.includes(id));
+        return [...newOrder, ...missing];
+      }
+      return [...defaultOrder];
+    }
+
+    async function loadOrder() {
+      let localData = null;
+      let loadedHash = null;
+      try {
+        const saved = localStorage.getItem('index_order_data');
+        if (saved) localData = JSON.parse(saved);
+        loadedHash = localStorage.getItem('index_order_hash');
+      } catch (e) {}
+
+      try {
+        const res = await fetch('/index.json?_t=' + Date.now(), { cache: 'no-store' });
+        if (res.status === 404) {
+          try {
+            localStorage.removeItem('index_order_data');
+            localStorage.removeItem('index_order_hash');
+          } catch (e) {}
+          currentOrder = [...defaultOrder];
+        } else if (res.ok) {
+          const data = await res.json();
+          const fileHash = JSON.stringify(data);
+          if (!localData || loadedHash !== fileHash) {
+            currentOrder = normalizeOrder(data);
+            try {
+              localStorage.setItem('index_order_hash', fileHash);
+              localStorage.setItem('index_order_data', JSON.stringify(currentOrder));
+            } catch (e) {}
+          } else {
+            currentOrder = normalizeOrder(localData);
+          }
+        } else {
+          currentOrder = normalizeOrder(localData);
+        }
+      } catch (err) {
+        console.warn('Could not load index.json, using fallback:', err);
+        currentOrder = normalizeOrder(localData);
+      }
+      
+      renderApps(currentOrder);
+      
+      // Initialize Sortable
+      new Sortable(gridEl, {
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        dragClass: 'sortable-drag',
+        onEnd: function (evt) {
+          // Re-calculate currentOrder based on DOM
+          const itemEls = gridEl.querySelectorAll('.app-item');
+          const newOrder = Array.from(itemEls).map(el => el.dataset.id);
+          
+          // Check if order actually changed
+          if (JSON.stringify(newOrder) !== JSON.stringify(currentOrder)) {
+            currentOrder = newOrder;
+            saveOrderLocal();
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+              saveOrder();
+            }, 1000);
+          }
+        }
+      });
+    }
+
+    // Init
+    loadOrder();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2524 @@
+{
+  "members": [
+    {
+      "id": "1lc3qchwn",
+      "name": "최지훈"
+    },
+    {
+      "id": "70nio19ti",
+      "name": "박진수"
+    },
+    {
+      "id": "m1",
+      "name": "김지현"
+    },
+    {
+      "id": "umn7jpshl",
+      "name": "김승필"
+    },
+    {
+      "id": "m2",
+      "name": "김영웅"
+    },
+    {
+      "id": "lbi",
+      "name": "이병인"
+    },
+    {
+      "id": "a27vkf15j",
+      "name": "이승철"
+    }
+  ],
+  "weeks": [
+    {
+      "id": "w1",
+      "name": "4월 4주차\n(04.27 ~ 05.01)"
+    },
+    {
+      "id": "w2",
+      "name": "5월 1주차\n(05.04 ~ 05.08)"
+    },
+    {
+      "id": "w3",
+      "name": "5월 2주차\n(05.11 ~ 05.15)"
+    },
+    {
+      "id": "w4",
+      "name": "5월 3주차\n(05.18 ~ 05.22)"
+    },
+    {
+      "id": "843nirp5e",
+      "name": "5월 4주차\n(05.25 ~ 05.29)"
+    },
+    {
+      "id": "ih41ojuom",
+      "name": "6월 1주차\n(06.01 ~ 06.05)"
+    },
+    {
+      "id": "wwuytgj8e",
+      "name": "6월 2주차\n(06.08 ~ 06.12)"
+    },
+    {
+      "id": "t30lnvkmb",
+      "name": "6월 3주차\n(06.15 ~ 06.19)"
+    },
+    {
+      "id": "wn5bkvw8o",
+      "name": "6월 4주차\n(06.22 ~ 06.26)"
+    },
+    {
+      "id": "yt1v8tr9d",
+      "name": "6월 5주차\n(06.29 ~ 07.03)"
+    },
+    {
+      "id": "83031vi7c",
+      "name": "7월 1주차\n(07.06 ~ 07.10)"
+    },
+    {
+      "id": "53d297afz",
+      "name": "7월 2주차\n(07.13 ~ 07.17)"
+    },
+    {
+      "id": "9zwutdqk4",
+      "name": "7월 3주차\n(07.20 ~ 07.24)"
+    },
+    {
+      "id": "t8jpoa8ri",
+      "name": "7월 4주차\n(07.27 ~ 07.31)"
+    },
+    {
+      "id": "d0i40ohw4",
+      "name": "8월 1주차\n(08.03 ~ 08.07)"
+    },
+    {
+      "id": "uqqr3hq3u",
+      "name": "8월 2주차\n(08.10 ~ 08.14)"
+    },
+    {
+      "id": "wmnyw44yw",
+      "name": "8월 3주차\n(08.17 ~ 08.21)"
+    },
+    {
+      "id": "vjvfleo9v",
+      "name": "8월 4주차\n(08.24 ~ 08.28)"
+    },
+    {
+      "id": "lo6gt8n5l",
+      "name": "8월 5주차\n(08.31 ~ 09.04)"
+    },
+    {
+      "id": "jv1s4ya1p",
+      "name": "9월 1주차\n(09.07 ~ 09.11)"
+    },
+    {
+      "id": "nepjqe9lk",
+      "name": "9월 2주차\n(09.14 ~ 09.18)"
+    },
+    {
+      "id": "19iv3e6lv",
+      "name": "9월 3주차\n(09.21 ~ 09.25)"
+    },
+    {
+      "id": "ecgdi2g29",
+      "name": "9월 4주차\n(09.28 ~ 10.02)"
+    },
+    {
+      "id": "qav0fuypl",
+      "name": "10월 1주차\n(10.05 ~ 10.09)"
+    },
+    {
+      "id": "p6pluhvqb",
+      "name": "10월 2주차\n(10.12 ~ 10.16)"
+    },
+    {
+      "id": "7t1bfbh5d",
+      "name": "10월 3주차\n(10.19 ~ 10.23)"
+    },
+    {
+      "id": "fbmyxzy9p",
+      "name": "10월 4주차\n(10.26 ~ 10.30)"
+    },
+    {
+      "id": "65k6o4ftn",
+      "name": "11월 1주차\n(11.02 ~ 11.06)"
+    },
+    {
+      "id": "grmob04bv",
+      "name": "11월 2주차\n(11.09 ~ 11.13)"
+    },
+    {
+      "id": "758usydzc",
+      "name": "11월 3주차\n(11.16 ~ 11.20)"
+    },
+    {
+      "id": "tp6dswb60",
+      "name": "11월 4주차\n(11.23 ~ 11.27)"
+    },
+    {
+      "id": "mcpi2bni1",
+      "name": "11월 5주차\n(11.30 ~ 12.04)"
+    },
+    {
+      "id": "ifw5ab5ia",
+      "name": "12월 1주차\n(12.07 ~ 12.11)"
+    },
+    {
+      "id": "9186455ix",
+      "name": "12월 2주차\n(12.14 ~ 12.18)"
+    },
+    {
+      "id": "vx0tbufqz",
+      "name": "12월 3주차\n(12.21 ~ 12.25)"
+    },
+    {
+      "id": "jm1ytth8z",
+      "name": "12월 4주차\n(12.28 ~ 01.01)"
+    },
+    {
+      "id": "odxs9mtm7",
+      "name": "1월 1주차\n(01.04 ~ 01.08)"
+    },
+    {
+      "id": "ycmokrjja",
+      "name": "1월 2주차\n(01.11 ~ 01.15)"
+    },
+    {
+      "id": "lnu4bl77a",
+      "name": "1월 3주차\n(01.18 ~ 01.22)"
+    },
+    {
+      "id": "wuy7dzjvs",
+      "name": "1월 4주차\n(01.25 ~ 01.29)"
+    },
+    {
+      "id": "hy149barf",
+      "name": "2월 1주차\n(02.01 ~ 02.05)"
+    },
+    {
+      "id": "73920hx6k",
+      "name": "2월 2주차\n(02.08 ~ 02.12)"
+    },
+    {
+      "id": "mrs8it8mc",
+      "name": "2월 3주차\n(02.15 ~ 02.19)"
+    },
+    {
+      "id": "wpnh6hzky",
+      "name": "2월 4주차\n(02.22 ~ 02.26)"
+    },
+    {
+      "id": "cyro0eof6",
+      "name": "3월 1주차\n(03.01 ~ 03.05)"
+    },
+    {
+      "id": "m3y5w5c08",
+      "name": "3월 2주차\n(03.08 ~ 03.12)"
+    },
+    {
+      "id": "nnj09b64y",
+      "name": "3월 3주차\n(03.15 ~ 03.19)"
+    },
+    {
+      "id": "y1ho160lp",
+      "name": "3월 4주차\n(03.22 ~ 03.26)"
+    },
+    {
+      "id": "hr1syp9qd",
+      "name": "3월 5주차\n(03.29 ~ 04.02)"
+    },
+    {
+      "id": "2gsvlx3el",
+      "name": "4월 1주차\n(04.05 ~ 04.09)"
+    },
+    {
+      "id": "66nhyv2e1",
+      "name": "4월 2주차\n(04.12 ~ 04.16)"
+    },
+    {
+      "id": "1tnckseuy",
+      "name": "4월 3주차\n(04.19 ~ 04.23)"
+    },
+    {
+      "id": "fdr4kpu2n",
+      "name": "4월 4주차\n(04.26 ~ 04.30)"
+    },
+    {
+      "id": "9hrhvh4no",
+      "name": "5월 1주차\n(05.03 ~ 05.07)"
+    },
+    {
+      "id": "6dj0x7f4a",
+      "name": "5월 2주차\n(05.10 ~ 05.14)"
+    },
+    {
+      "id": "jhwuzzuzb",
+      "name": "5월 3주차\n(05.17 ~ 05.21)"
+    },
+    {
+      "id": "fne5twmp1",
+      "name": "5월 4주차\n(05.24 ~ 05.28)"
+    },
+    {
+      "id": "v55guby3z",
+      "name": "5월 5주차\n(05.31 ~ 06.04)"
+    },
+    {
+      "id": "ykoj8car4",
+      "name": "6월 1주차\n(06.07 ~ 06.11)"
+    },
+    {
+      "id": "5t4njn6fa",
+      "name": "6월 2주차\n(06.14 ~ 06.18)"
+    },
+    {
+      "id": "pim34e04q",
+      "name": "6월 3주차\n(06.21 ~ 06.25)"
+    },
+    {
+      "id": "tzlk2hq26",
+      "name": "6월 4주차\n(06.28 ~ 07.02)"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "1imeum70m",
+      "memberId": "m2",
+      "weekId": "w2",
+      "order": 0,
+      "title": "[통합시험] IOM",
+      "completed": true,
+      "startDate": "2026-05-04",
+      "endDate": "2026-06-05"
+    },
+    {
+      "id": "8dye5tbk1",
+      "memberId": "m2",
+      "weekId": "wn5bkvw8o",
+      "order": 0,
+      "title": "[통합문서] 절차서 (IOM)",
+      "completed": true,
+      "startDate": "2026-06-22",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "nizjdm453",
+      "memberId": "m2",
+      "weekId": "53d297afz",
+      "order": 0,
+      "title": "[통합문서] 보고서 (IOM)",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "vkdmi51fj",
+      "memberId": "m2",
+      "weekId": "wwuytgj8e",
+      "order": 0,
+      "title": "[통합문서]  계획서 (IOM)",
+      "completed": true,
+      "startDate": "2026-06-08",
+      "endDate": "2026-06-19"
+    },
+    {
+      "id": "blh5m7awg",
+      "memberId": "m2",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "[STR] 정적검사 보고서 (문서화 규칙)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "1zlnmpo69",
+      "memberId": "m2",
+      "weekId": "t8jpoa8ri",
+      "order": 4,
+      "title": "[IOM 공통]\n내부버스-안전성검토지원 테스트 펌웨어 개발",
+      "completed": false,
+      "startDate": "2026-07-27",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "dj4fjhetj",
+      "memberId": "m2",
+      "weekId": "t8jpoa8ri",
+      "order": 1,
+      "title": "[IOM 공통]\nFreeRTOS 적용\n(IOM BASE 펌웨어 표준화 작업 포함)\nSCC-AO 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-07-27",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "paar5dq6u",
+      "memberId": "m2",
+      "weekId": "t8jpoa8ri",
+      "order": 2,
+      "title": "[IOM 공통]\n이더넷 패킷 송,수신 개선",
+      "completed": false,
+      "startDate": "2026-07-27",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "hikadx88p",
+      "memberId": "m2",
+      "weekId": "t8jpoa8ri",
+      "order": 3,
+      "title": "[IOM 공통]\n통신오류 모두 보고",
+      "completed": false,
+      "startDate": "2026-07-27",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "p2w8es26v",
+      "memberId": "m2",
+      "weekId": "p6pluhvqb",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-AI 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-10-12",
+      "endDate": "2026-10-16"
+    },
+    {
+      "id": "iun8al7sf",
+      "memberId": "m2",
+      "weekId": "fbmyxzy9p",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-DI 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-10-26",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "kvq4qi8vc",
+      "memberId": "m2",
+      "weekId": "65k6o4ftn",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-DM기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-06"
+    },
+    {
+      "id": "457x2okq1",
+      "memberId": "m2",
+      "weekId": "grmob04bv",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-RT 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-09",
+      "endDate": "2026-11-13"
+    },
+    {
+      "id": "qe6mzb209",
+      "memberId": "m2",
+      "weekId": "758usydzc",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-TC 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-16",
+      "endDate": "2026-11-20"
+    },
+    {
+      "id": "4gtt1pus7",
+      "memberId": "m2",
+      "weekId": "tp6dswb60",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-PI 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-23",
+      "endDate": "2026-11-27"
+    },
+    {
+      "id": "m2mszv1fw",
+      "memberId": "m2",
+      "weekId": "mcpi2bni1",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-HC 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-30",
+      "endDate": "2026-12-04"
+    },
+    {
+      "id": "pqe72l0tk",
+      "memberId": "m2",
+      "weekId": "ifw5ab5ia",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-NNSM 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-11"
+    },
+    {
+      "id": "s4ry2x64l",
+      "memberId": "m2",
+      "weekId": "9186455ix",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-NC 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-12-14",
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "la9cq8eqq",
+      "memberId": "m2",
+      "weekId": "vx0tbufqz",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-BM 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    {
+      "id": "nw4jqmz1r",
+      "memberId": "m2",
+      "weekId": "jm1ytth8z",
+      "order": 0,
+      "title": "[IOM 공통]\nFreeRTOS 적용\nSCC-RO 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-01"
+    },
+    {
+      "id": "t1m8t39nt",
+      "memberId": "m2",
+      "weekId": "vx0tbufqz",
+      "order": 1,
+      "title": "[SCC-PS/BM]\n I2C Isolator 지원",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    {
+      "id": "dn0vlxjlv",
+      "memberId": "m2",
+      "weekId": "vx0tbufqz",
+      "order": 2,
+      "title": "[IOM공통]\n1. LED IC Driver 포팅 ",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2027-01-01"
+    },
+    {
+      "id": "aw9hst8l3",
+      "memberId": "m2",
+      "weekId": "qav0fuypl",
+      "order": 0,
+      "title": "FreeRTOS 적용\nOWCRX 기능 마이그레이션",
+      "completed": false,
+      "startDate": "2026-10-05",
+      "endDate": "2026-10-09"
+    },
+    {
+      "id": "r7c0wtbnv",
+      "memberId": "umn7jpshl",
+      "weekId": "w3",
+      "order": 0,
+      "title": "[단위문서] 절차서 - BM/NC/NNSM",
+      "completed": true,
+      "startDate": "2026-05-11",
+      "endDate": "2026-05-15"
+    },
+    {
+      "id": "8h5lwpbme",
+      "memberId": "umn7jpshl",
+      "weekId": "w4",
+      "order": 0,
+      "title": "[단위문서] 보고서 (IOM)",
+      "completed": true,
+      "startDate": "2026-05-18",
+      "endDate": "2026-05-29"
+    },
+    {
+      "id": "x61mal2ji",
+      "memberId": "umn7jpshl",
+      "weekId": "ih41ojuom",
+      "order": 0,
+      "title": "[통합문서] 계획서 (IOM)",
+      "completed": true,
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-19"
+    },
+    {
+      "id": "frznciy72",
+      "memberId": "umn7jpshl",
+      "weekId": "wn5bkvw8o",
+      "order": 0,
+      "title": "[통합문서] 절차서 (IOM)",
+      "completed": true,
+      "startDate": "2026-06-22",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "m0ed8shdn",
+      "memberId": "umn7jpshl",
+      "weekId": "53d297afz",
+      "order": 0,
+      "title": "[통합문서] 보고서 (IOM)",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "y85h9vug6",
+      "memberId": "umn7jpshl",
+      "weekId": "wwuytgj8e",
+      "order": 0,
+      "title": "[FCC] 창원 출장",
+      "completed": true,
+      "startDate": "2026-06-08",
+      "endDate": "2026-06-12"
+    },
+    {
+      "id": "xxhvncspy",
+      "memberId": "umn7jpshl",
+      "weekId": "t30lnvkmb",
+      "order": 0,
+      "title": "[단위문서] 보고서 추가 수정",
+      "completed": true,
+      "startDate": "2026-06-15",
+      "endDate": "2026-06-19"
+    },
+    {
+      "id": "95a3eq1nw",
+      "memberId": "umn7jpshl",
+      "weekId": "83031vi7c",
+      "order": 0,
+      "title": "[교육] Trace32",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "361ccdebu",
+      "memberId": "umn7jpshl",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[교육] Trace32 고급(8월 5일)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "gbhh1xzkk",
+      "memberId": "umn7jpshl",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "[FCC] 수정 요청 사항 적용 및 테스트",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "1o7ncnflr",
+      "memberId": "umn7jpshl",
+      "weekId": "d0i40ohw4",
+      "order": 2,
+      "title": "[COSA-IDE]\n기능 분석 및 코드 구조 파악",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "ct0pzhmpw",
+      "memberId": "umn7jpshl",
+      "weekId": "uqqr3hq3u",
+      "order": 0,
+      "title": "[비안전 콘솔] Windows IOT \n- 관련 자료 확보 - History 파악 (w. 김은섭 선임님)",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "kyl76y4m2",
+      "memberId": "umn7jpshl",
+      "weekId": "9zwutdqk4",
+      "order": 1,
+      "title": "안전 계통 테스트 프로그램 인수인계 자료 작성 및 전달",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "g5tx5uk26",
+      "memberId": "umn7jpshl",
+      "weekId": "2gsvlx3el",
+      "order": 0,
+      "title": "[시스템 빌더]\n각 제어기의 통신 시작 병렬 처리\n- 테스트 진행",
+      "completed": false,
+      "startDate": "2026-04-06",
+      "endDate": "2026-04-09"
+    },
+    {
+      "id": "r0qfslxzw",
+      "memberId": "umn7jpshl",
+      "weekId": "fdr4kpu2n",
+      "order": 0,
+      "title": "[시스템 빌더]\nSCC-CP 와 사전 통신 기능\n- 기능 구현 및 테스트 진행 (w. 이승철 연구원)",
+      "completed": false,
+      "startDate": "2026-04-27",
+      "endDate": "2026-04-30"
+    },
+    {
+      "id": "yzfz6w1pc",
+      "memberId": "umn7jpshl",
+      "weekId": "wmnyw44yw",
+      "order": 0,
+      "title": "[COSA-IDE] \n심볼 목록 기능 개발",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-09-11"
+    },
+    {
+      "id": "whocdeuck",
+      "memberId": "umn7jpshl",
+      "weekId": "nepjqe9lk",
+      "order": 0,
+      "title": "[COSA-IDE] \n다이어그램 기능 개발",
+      "completed": false,
+      "startDate": "2026-09-14",
+      "endDate": "2026-10-09"
+    },
+    {
+      "id": "7c7ruaurz",
+      "memberId": "umn7jpshl",
+      "weekId": "p6pluhvqb",
+      "order": 0,
+      "title": "[COSA-IDE] \n제어로직 편집 기능 개발",
+      "completed": false,
+      "startDate": "2026-10-12",
+      "endDate": "2026-11-06"
+    },
+    {
+      "id": "0oky57cek",
+      "memberId": "umn7jpshl",
+      "weekId": "grmob04bv",
+      "order": 0,
+      "title": "[COSA-IDE]\n원소 편집 기능 개발",
+      "completed": false,
+      "startDate": "2026-11-09",
+      "endDate": "2026-11-20"
+    },
+    {
+      "id": "qid20lqsc",
+      "memberId": "umn7jpshl",
+      "weekId": "tp6dswb60",
+      "order": 0,
+      "title": "[COSA-IDE]\n찾기/바꾸기 기능 개발",
+      "completed": false,
+      "startDate": "2026-11-23",
+      "endDate": "2026-12-04"
+    },
+    {
+      "id": "ke6crlie6",
+      "memberId": "umn7jpshl",
+      "weekId": "ifw5ab5ia",
+      "order": 0,
+      "title": "[COSA-IDE]\nTask 관리 기능 개발",
+      "completed": false,
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "qeqtjnb8i",
+      "memberId": "umn7jpshl",
+      "weekId": "uqqr3hq3u",
+      "order": 1,
+      "title": "[FCC] MPIO 신호 부적합 디버깅 (w.  제조기술)",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "eeuiqv08i",
+      "memberId": "umn7jpshl",
+      "weekId": "vx0tbufqz",
+      "order": 1,
+      "title": "[COSA-IDE]\nHW 형상 기능 개발",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2027-01-08"
+    },
+    {
+      "id": "eulolsf3q",
+      "memberId": "umn7jpshl",
+      "weekId": "ycmokrjja",
+      "order": 0,
+      "title": "[시스템 빌더]\n이벤트별 시험 진행 과정 파악\n- 통신 환경 구축\n- 통신 테스트 진행 (w. 이승철 연구원)",
+      "completed": false,
+      "startDate": "2027-01-11",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "h25j5knjd",
+      "memberId": "umn7jpshl",
+      "weekId": "wuy7dzjvs",
+      "order": 0,
+      "title": "[시스템 빌더]\n모니터링 네트워크 연결 로직 개선\n - 네트워크 연결 재시작 로직 설계",
+      "completed": false,
+      "startDate": "2027-01-25",
+      "endDate": "2027-02-05"
+    },
+    {
+      "id": "8jy3pmuck",
+      "memberId": "umn7jpshl",
+      "weekId": "73920hx6k",
+      "order": 0,
+      "title": "[시스템 빌더]\n모니터링 네트워크 연결 로직 개선\n - 기능 구현 및 테스트 진행",
+      "completed": false,
+      "startDate": "2027-02-08",
+      "endDate": "2027-02-19"
+    },
+    {
+      "id": "aazeb4odp",
+      "memberId": "umn7jpshl",
+      "weekId": "wpnh6hzky",
+      "order": 0,
+      "title": "[시스템 빌더]\n버스 모듈 오류 탐지 로직 최적화\n- 기존 기능 분석 및 변경 로직 설계",
+      "completed": false,
+      "startDate": "2027-02-22",
+      "endDate": "2027-03-05"
+    },
+    {
+      "id": "nvlkuuabc",
+      "memberId": "umn7jpshl",
+      "weekId": "m3y5w5c08",
+      "order": 0,
+      "title": "[시스템 빌더]\n버스 모듈 오류 탐지 로직 최적화\n- 기능 구현 및 테스트 진행",
+      "completed": false,
+      "startDate": "2027-03-08",
+      "endDate": "2027-03-19"
+    },
+    {
+      "id": "nnsnali54",
+      "memberId": "umn7jpshl",
+      "weekId": "y1ho160lp",
+      "order": 0,
+      "title": "[시스템 빌더]\n각 제어기의 통신 시작 병렬 처리\n- 기능 구현",
+      "completed": false,
+      "startDate": "2027-03-22",
+      "endDate": "2027-04-02"
+    },
+    {
+      "id": "9cynd6u2t",
+      "memberId": "umn7jpshl",
+      "weekId": "66nhyv2e1",
+      "order": 0,
+      "title": "시스템 빌더]\nSCC-CP 와 사전 통신 기능\n- 연결 상태 및 형상 검증 기능 설계",
+      "completed": false,
+      "startDate": "2027-04-12",
+      "endDate": "2027-04-23"
+    },
+    {
+      "id": "t4",
+      "memberId": "m1",
+      "weekId": "w3",
+      "order": 0,
+      "title": "[통합문서] 계획서 - SystemBuilder",
+      "completed": true,
+      "startDate": "2026-05-11",
+      "endDate": "2026-05-15"
+    },
+    {
+      "id": "3nfn6x13v",
+      "memberId": "m1",
+      "weekId": "w4",
+      "order": 0,
+      "title": "[통합문서] 절차서/TC - SystemBuilder ( 추적표는 TC 작성 후 완료)",
+      "completed": true,
+      "startDate": "2026-05-18",
+      "endDate": "2026-05-29"
+    },
+    {
+      "id": "oqg3om2pn",
+      "memberId": "m1",
+      "weekId": "wn5bkvw8o",
+      "order": 0,
+      "title": "[통합문서] 보고서 - SystemBuilder",
+      "completed": true,
+      "startDate": "2026-06-22",
+      "endDate": "2026-06-26"
+    },
+    {
+      "id": "rrzoo6urq",
+      "memberId": "m1",
+      "weekId": "ih41ojuom",
+      "order": 0,
+      "title": "[통합시험] SystemBuilder GUI",
+      "completed": true,
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-05"
+    },
+    {
+      "id": "r0ciu5bh8",
+      "memberId": "m1",
+      "weekId": "w3",
+      "order": 1,
+      "title": "[시스템문서] 계획서 - SystemBuilder",
+      "completed": true,
+      "startDate": "2026-05-11",
+      "endDate": "2026-05-15"
+    },
+    {
+      "id": "rv3kp5msq",
+      "memberId": "m1",
+      "weekId": "w4",
+      "order": 1,
+      "title": "[시스템문서] 절차서/TC - SystemBuilder ( 추적표는 TC 작성 후 완료)",
+      "completed": true,
+      "startDate": "2026-05-18",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "k759pm0th",
+      "memberId": "m1",
+      "weekId": "yt1v8tr9d",
+      "order": 1,
+      "title": "[시스템문서] 보고서 - SystemBuilder",
+      "completed": true,
+      "startDate": "2026-06-29",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "9mtci3w8f",
+      "memberId": "m1",
+      "weekId": "t30lnvkmb",
+      "order": 0,
+      "title": "[시스템시험] SystemBuilder",
+      "completed": true,
+      "startDate": "2026-06-15",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "mhtwnh3ep",
+      "memberId": "m1",
+      "weekId": "53d297afz",
+      "order": 0,
+      "title": "[STR] 정적검사 보고서 (문서화 규칙)",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "n399wpgji",
+      "memberId": "m1",
+      "weekId": "yt1v8tr9d",
+      "order": 0,
+      "title": "[시스템문서] 계획서/절차서 SysteBuilder 2차",
+      "completed": true,
+      "startDate": "2026-06-29",
+      "endDate": "2026-07-03"
+    },
+    {
+      "id": "fp2k9m3hy",
+      "memberId": "m1",
+      "weekId": "53d297afz",
+      "order": 1,
+      "title": "COSA-IDE 구조 분석",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "owpz0d0ix",
+      "memberId": "m1",
+      "weekId": "t8jpoa8ri",
+      "order": 0,
+      "title": "COSA-IDE: 메인 구성",
+      "completed": true,
+      "startDate": "2026-07-27",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "i8l3rq2d7",
+      "memberId": "m1",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "COSA-IDE: 프로젝트 뷰",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "u0r253nxb",
+      "memberId": "m1",
+      "weekId": "wmnyw44yw",
+      "order": 0,
+      "title": "COSA-IDE: 파일 저장/로드",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-08-28"
+    },
+    {
+      "id": "00cedzyek",
+      "memberId": "m1",
+      "weekId": "65k6o4ftn",
+      "order": 0,
+      "title": "COSA-IDE: 코드 생성/빌드",
+      "completed": false,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-27"
+    },
+    {
+      "id": "s5inr94gi",
+      "memberId": "m1",
+      "weekId": "p6pluhvqb",
+      "order": 0,
+      "title": "COSA-IDE: 통신",
+      "completed": false,
+      "startDate": "2026-10-12",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "xybdgl268",
+      "memberId": "m1",
+      "weekId": "mcpi2bni1",
+      "order": 0,
+      "title": "COSA-IDE: 다운로드",
+      "completed": false,
+      "startDate": "2026-11-30",
+      "endDate": "2026-12-11"
+    },
+    {
+      "id": "ezshq6wrw",
+      "memberId": "m1",
+      "weekId": "lo6gt8n5l",
+      "order": 0,
+      "title": "COSA-IDE2 SDS 작성",
+      "completed": false,
+      "startDate": "2026-08-31",
+      "endDate": "2026-09-11"
+    },
+    {
+      "id": "thom1vdzy",
+      "memberId": "m1",
+      "weekId": "qav0fuypl",
+      "order": 0,
+      "title": "COSA-IDE: 로그",
+      "completed": false,
+      "startDate": "2026-10-05",
+      "endDate": "2026-10-09"
+    },
+    {
+      "id": "el2j50uff",
+      "memberId": "m1",
+      "weekId": "9186455ix",
+      "order": 0,
+      "title": "COSA-IDE: 모니터링",
+      "completed": false,
+      "startDate": "2026-12-14",
+      "endDate": "2027-01-08"
+    },
+    {
+      "id": "fr6nvv8z0",
+      "memberId": "70nio19ti",
+      "weekId": "83031vi7c",
+      "order": 0,
+      "title": "비안전 통합 시험 보고서 작성",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "rpj0vct0p",
+      "memberId": "70nio19ti",
+      "weekId": "vjvfleo9v",
+      "order": 0,
+      "title": "AOM 아키텍쳐 구조 및 기존 코드 분석 세미나",
+      "completed": false,
+      "startDate": "2026-08-24",
+      "endDate": "2026-09-18"
+    },
+    {
+      "id": "sg3gmcrmq",
+      "memberId": "70nio19ti",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "포멀웍스 SRS 검토의견 수정(RT/TC/AI/AO)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "z5t7mh341",
+      "memberId": "70nio19ti",
+      "weekId": "qav0fuypl",
+      "order": 0,
+      "title": "COSA-Q AOM HW 아키텍쳐 검토(DSP EVK기본 검토)",
+      "completed": false,
+      "startDate": "2026-10-05",
+      "endDate": "2026-10-16"
+    },
+    {
+      "id": "rw4ohhen0",
+      "memberId": "70nio19ti",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "DSP 4종 SDS 문서 작성 및 제출 (1차)",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "dg93jv5mr",
+      "memberId": "70nio19ti",
+      "weekId": "nepjqe9lk",
+      "order": 0,
+      "title": "SW SIS 문서 작성 및 제출(1차)",
+      "completed": false,
+      "startDate": "2026-09-14",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "rfzw95bw4",
+      "memberId": "70nio19ti",
+      "weekId": "d0i40ohw4",
+      "order": 1,
+      "title": "[교육] Trace32 고급(8월 5일)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "6ikdvjhm3",
+      "memberId": "70nio19ti",
+      "weekId": "7t1bfbh5d",
+      "order": 0,
+      "title": "[COSA-Q  AOM] EVK에 동작 테스트( 마이그레이션)",
+      "completed": false,
+      "startDate": "2026-10-19",
+      "endDate": "2026-11-27"
+    },
+    {
+      "id": "kz6pra2f9",
+      "memberId": "1lc3qchwn",
+      "weekId": "83031vi7c",
+      "order": 0,
+      "title": "TR 107330 매트릭스 테이블 작성(서팀장 요청)",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "kzmm3bbda",
+      "memberId": "1lc3qchwn",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "안전등급 제어기기 문서 추적성 정리(SRS/SDS)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "tknfbi4jh",
+      "memberId": "1lc3qchwn",
+      "weekId": "9zwutdqk4",
+      "order": 1,
+      "title": "DPS 4종 FPGA 검토 의견 반영 (1차)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "gzrm61bb5",
+      "memberId": "1lc3qchwn",
+      "weekId": "t8jpoa8ri",
+      "order": 0,
+      "title": "CAOS SRS 검토 의견 반영 (2차)",
+      "completed": true,
+      "startDate": "2026-07-27",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "gxqa9jp0n",
+      "memberId": "1lc3qchwn",
+      "weekId": "d0i40ohw4",
+      "order": 2,
+      "title": "CAOS SDS 문서 작성 및 제출 (1차)",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "d6att8ra9",
+      "memberId": "1lc3qchwn",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[교육] Trace32 고급(5일)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "13ruv87dn",
+      "memberId": "1lc3qchwn",
+      "weekId": "nepjqe9lk",
+      "order": 0,
+      "title": "SW SIS 문서 작성 및 제출(1차)",
+      "completed": false,
+      "startDate": "2026-09-14",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "m38jprxsq",
+      "memberId": "1lc3qchwn",
+      "weekId": "jv1s4ya1p",
+      "order": 0,
+      "title": "안전등급 제어기기 모든 문서 참고 문서 장절 최신화 작업",
+      "completed": false,
+      "startDate": "2026-09-07",
+      "endDate": "2026-09-11"
+    },
+    {
+      "id": "b9l8bdm0f",
+      "memberId": "1lc3qchwn",
+      "weekId": "wmnyw44yw",
+      "order": 0,
+      "title": "COSA-IDE2 SDS 문서 작성 (1차)",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-09-04"
+    },
+    {
+      "id": "mutpt578g",
+      "memberId": "1lc3qchwn",
+      "weekId": "9zwutdqk4",
+      "order": 2,
+      "title": "[장보고2] UART 에러 디버깅 지원",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "p2kyfov9f",
+      "memberId": "1lc3qchwn",
+      "weekId": "d0i40ohw4",
+      "order": 3,
+      "title": "IOM FPGA SDS 문서 작성 및 제출 (1차)",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "m36i6pgc9",
+      "memberId": "1lc3qchwn",
+      "weekId": "p6pluhvqb",
+      "order": 0,
+      "title": "COSA-Q CPM HW 아키텍쳐 검토(CPM EVK기본 검토)",
+      "completed": false,
+      "startDate": "2026-10-12",
+      "endDate": "2026-10-23"
+    },
+    {
+      "id": "m5h0cz5tl",
+      "memberId": "1lc3qchwn",
+      "weekId": "fbmyxzy9p",
+      "order": 0,
+      "title": "[COSA-Q CPM] EVK에 동작 테스트 (ucOS/II S32DS Project로 마이그레이션 )",
+      "completed": false,
+      "startDate": "2026-10-26",
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "bimz4n6gv",
+      "memberId": "1lc3qchwn",
+      "weekId": "2gsvlx3el",
+      "order": 2,
+      "title": " [COSA-Q CPM]\n성능 개선을 위한 메모리 최적화",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-30"
+    },
+    {
+      "id": "uc4ehwrlu",
+      "memberId": "1lc3qchwn",
+      "weekId": "2gsvlx3el",
+      "order": 0,
+      "title": "[COSA-Q CPM]\n사용자 IOM 설정 데이터 저장",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-16"
+    },
+    {
+      "id": "16ar51vhs",
+      "memberId": "1lc3qchwn",
+      "weekId": "1tnckseuy",
+      "order": 0,
+      "title": "[COSA-Q CPM]\nSystem Task 시간 개선",
+      "completed": false,
+      "startDate": "2027-04-19",
+      "endDate": "2027-05-21"
+    },
+    {
+      "id": "37xkg0liv",
+      "memberId": "1lc3qchwn",
+      "weekId": "fdr4kpu2n",
+      "order": 0,
+      "title": "[COSA-Q CPM]\n로직 다운로드 시간 개선",
+      "completed": false,
+      "startDate": "2027-04-26",
+      "endDate": "2027-05-07"
+    },
+    {
+      "id": "a8zq1jifz",
+      "memberId": "1lc3qchwn",
+      "weekId": "t8jpoa8ri",
+      "order": 1,
+      "title": "DPS 4종 FPGA 검토 의견 반영 (2차)",
+      "completed": true,
+      "startDate": "2026-07-27",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "93grrrl9p",
+      "memberId": "1lc3qchwn",
+      "weekId": "odxs9mtm7",
+      "order": 0,
+      "title": "[COSA-Q CPM] 보드 Bring Up\n1. 보드 자체 검증\n2. 연계 시험\n3. 성능 시험\n4. Revision후 2차 검증",
+      "completed": false,
+      "startDate": "2027-01-04",
+      "endDate": "2027-03-19"
+    },
+    {
+      "id": "h6vzuh7ve",
+      "memberId": "70nio19ti",
+      "weekId": "9186455ix",
+      "order": 0,
+      "title": "[COSA-Q AOM] 보드 Bring Up\n1. 보드 자체 검증\n2. 연계 시험\n3. 성능 시험",
+      "completed": false,
+      "startDate": "2026-12-14",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "emfhmsu5q",
+      "memberId": "70nio19ti",
+      "weekId": "wpnh6hzky",
+      "order": 0,
+      "title": "TIM 보드 Bring Up\n1. 보드 자체 검증\n2. 연계 시험\n3. 성능 시험",
+      "completed": false,
+      "startDate": "2027-02-22",
+      "endDate": "2027-03-26"
+    },
+    {
+      "id": "wbrq6xyn5",
+      "memberId": "1lc3qchwn",
+      "weekId": "6dj0x7f4a",
+      "order": 0,
+      "title": "TR 107330/DI&C\n추가 개선 항목 적용 2차",
+      "completed": false,
+      "startDate": "2027-05-10",
+      "endDate": "2027-06-11"
+    },
+    {
+      "id": "uu26wnwj3",
+      "memberId": "1lc3qchwn",
+      "weekId": "fne5twmp1",
+      "order": 0,
+      "title": "[COSA-Q CPM]\n 통신 모듈 Packet 구조 변경 및 검증(4~6개월 소요)",
+      "completed": false,
+      "startDate": "2027-05-24",
+      "endDate": "2027-06-11"
+    },
+    {
+      "id": "xmz3mnfkb",
+      "memberId": "70nio19ti",
+      "weekId": "9zwutdqk4",
+      "order": 1,
+      "title": "안전등급 제어기기 문서 추적성 정리(SRS/SDS)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "yp6cgrqfx",
+      "memberId": "a27vkf15j",
+      "weekId": "83031vi7c",
+      "order": 0,
+      "title": "[단위문서] 절차서 - CPM",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "xr6g9ubyo",
+      "memberId": "a27vkf15j",
+      "weekId": "w2",
+      "order": 0,
+      "title": "[단위시험] CPM",
+      "completed": true,
+      "startDate": "2026-05-04",
+      "endDate": "2026-06-26"
+    },
+    {
+      "id": "sn0857sxn",
+      "memberId": "a27vkf15j",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[통합시험] CPM",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "w3ez9kc8a",
+      "memberId": "a27vkf15j",
+      "weekId": "uqqr3hq3u",
+      "order": 2,
+      "title": "[통합문서] 계획서- CPM",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "q26w4mmdi",
+      "memberId": "a27vkf15j",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "[단위문서] 보고서 - CPM",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "0zy1i8sid",
+      "memberId": "a27vkf15j",
+      "weekId": "ih41ojuom",
+      "order": 0,
+      "title": "[단위시험] CPM 일정 재확인 ( 일정 가능 결론 )",
+      "completed": true,
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-05"
+    },
+    {
+      "id": "p1jm3yqz3",
+      "memberId": "a27vkf15j",
+      "weekId": "yt1v8tr9d",
+      "order": 0,
+      "title": "[단위문서] 계획서 - CPM",
+      "completed": true,
+      "startDate": "2026-06-29",
+      "endDate": "2026-07-03"
+    },
+    {
+      "id": "7qwn915fy",
+      "memberId": "a27vkf15j",
+      "weekId": "9zwutdqk4",
+      "order": 1,
+      "title": "[STR] 정적검사 보고서 (문서화 규칙 - CPM )\n(이훈우)",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "l9iia6vpp",
+      "memberId": "a27vkf15j",
+      "weekId": "83031vi7c",
+      "order": 2,
+      "title": "[교육] Trace32",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "y5bjwzqzj",
+      "memberId": "a27vkf15j",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[교육] Trace32 고급(5일)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "78zfflcp1",
+      "memberId": "a27vkf15j",
+      "weekId": "t8jpoa8ri",
+      "order": 1,
+      "title": "[SCC-CP]\n발열 관련 컴토\n- CPU Frequency 변경 후 차이 검토",
+      "completed": true,
+      "startDate": "2026-07-27",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "nbbvkpsou",
+      "memberId": "a27vkf15j",
+      "weekId": "9zwutdqk4",
+      "order": 2,
+      "title": "[SCC-CP]\nSDS 문서 수정",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-31"
+    },
+    {
+      "id": "gtlnrgfth",
+      "memberId": "a27vkf15j",
+      "weekId": "9hrhvh4no",
+      "order": 0,
+      "title": "[PRDK]\n- 시험 소프트웨어(V&V) 문서 기술조사",
+      "completed": false,
+      "startDate": "2027-05-03",
+      "endDate": "2027-05-07"
+    },
+    {
+      "id": "eq9aqftkr",
+      "memberId": "a27vkf15j",
+      "weekId": "uqqr3hq3u",
+      "order": 3,
+      "title": "[ISaGRAF] Windows 종속성 확인( 설치 파일이 클라우디움에 있음)-호환안됨/ 9.10 HQ공식입장 회신받기로함 ",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "4fvosj1x1",
+      "memberId": "a27vkf15j",
+      "weekId": "wmnyw44yw",
+      "order": 1,
+      "title": "[통합문서] 보고서 - CPM",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "cjsv06oze",
+      "memberId": "a27vkf15j",
+      "weekId": "d0i40ohw4",
+      "order": 3,
+      "title": "[SCC-CP]\nSIS 문서 수정",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "k7itvop6i",
+      "memberId": "a27vkf15j",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n- 기능 및 구조 분석",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "7q1fc8ruk",
+      "memberId": "a27vkf15j",
+      "weekId": "uqqr3hq3u",
+      "order": 0,
+      "title": "[통합문서] 절차서- CPM",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "aiziileid",
+      "memberId": "a27vkf15j",
+      "weekId": "ecgdi2g29",
+      "order": 0,
+      "title": "[CPM 운용 SW] \n- 리펙토리 리스트화\n",
+      "completed": false,
+      "startDate": "2026-09-28",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "io28fzgxs",
+      "memberId": "a27vkf15j",
+      "weekId": "p6pluhvqb",
+      "order": 0,
+      "title": "[CPM 운용 SW/CPM 운용 SW]] \nSCC-AI 통신 연계 테스트 \n- 프로토콜 변경 및 최적화",
+      "completed": false,
+      "startDate": "2026-10-12",
+      "endDate": "2026-10-16"
+    },
+    {
+      "id": "f5w0ef19c",
+      "memberId": "a27vkf15j",
+      "weekId": "7t1bfbh5d",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-DO 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-10-19",
+      "endDate": "2026-10-23"
+    },
+    {
+      "id": "y5cps5b6d",
+      "memberId": "a27vkf15j",
+      "weekId": "65k6o4ftn",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-DM 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-06"
+    },
+    {
+      "id": "7nrk4g868",
+      "memberId": "a27vkf15j",
+      "weekId": "grmob04bv",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-RT 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-11-09",
+      "endDate": "2026-11-13"
+    },
+    {
+      "id": "d6hl5upfq",
+      "memberId": "a27vkf15j",
+      "weekId": "758usydzc",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-TC 통신 연계 테스트 \n- 프로토콜 변경 및 최적화",
+      "completed": false,
+      "startDate": "2026-11-16",
+      "endDate": "2026-11-20"
+    },
+    {
+      "id": "xmo7ohv7w",
+      "memberId": "a27vkf15j",
+      "weekId": "tp6dswb60",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-PI 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-11-23",
+      "endDate": "2026-11-27"
+    },
+    {
+      "id": "3q2uw020j",
+      "memberId": "a27vkf15j",
+      "weekId": "mcpi2bni1",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-HC 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-11-30",
+      "endDate": "2026-12-04"
+    },
+    {
+      "id": "my8l1gwnl",
+      "memberId": "a27vkf15j",
+      "weekId": "9186455ix",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-NC 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-12-14",
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "f5hma4zo2",
+      "memberId": "a27vkf15j",
+      "weekId": "vx0tbufqz",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-BM 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    {
+      "id": "n69ffxbzw",
+      "memberId": "a27vkf15j",
+      "weekId": "jm1ytth8z",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-RO 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-01"
+    },
+    {
+      "id": "q9kqb3n1c",
+      "memberId": "a27vkf15j",
+      "weekId": "ycmokrjja",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n이벤트별 시험 진행 과정 파악\n- 통신 테스트 진행 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2027-01-11",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "2vvtdwavf",
+      "memberId": "a27vkf15j",
+      "weekId": "wuy7dzjvs",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n - 시스템빌더 네트워크 연결 재시작 로직 설계 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2027-01-25",
+      "endDate": "2027-02-05"
+    },
+    {
+      "id": "dxup78ljg",
+      "memberId": "a27vkf15j",
+      "weekId": "73920hx6k",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n - 시스템빌더 네트워크 연결 재시작 로직 기능 구현 및 테스트 진행 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2027-02-08",
+      "endDate": "2027-02-19"
+    },
+    {
+      "id": "o428peo21",
+      "memberId": "a27vkf15j",
+      "weekId": "66nhyv2e1",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n시스템빌더 사전 통신 기능\n- 연결 상태 및 형상 검증관련 통신 프로토콜 설계 및 구현",
+      "completed": false,
+      "startDate": "2027-04-12",
+      "endDate": "2027-04-23"
+    },
+    {
+      "id": "e9cq7jwo3",
+      "memberId": "a27vkf15j",
+      "weekId": "wpnh6hzky",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n- 시스템빌더 버스 모듈 오류 관련 프로토콜 설계 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2027-02-22",
+      "endDate": "2027-03-05"
+    },
+    {
+      "id": "lg72uelfm",
+      "memberId": "a27vkf15j",
+      "weekId": "m3y5w5c08",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n- 시스템빌더 버스 모듈 오류 관련 프로토콜 기능 구현 및 테스트 진행 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2027-03-08",
+      "endDate": "2027-03-19"
+    },
+    {
+      "id": "g1s8yy2ko",
+      "memberId": "a27vkf15j",
+      "weekId": "y1ho160lp",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n- MQTT 통신 처리 및 공유메모리 최적화",
+      "completed": false,
+      "startDate": "2027-03-22",
+      "endDate": "2027-04-02"
+    },
+    {
+      "id": "8thzp2z8t",
+      "memberId": "a27vkf15j",
+      "weekId": "2gsvlx3el",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n- MQTT 통신 처리 및 공유메모리 최적화 테스트",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-09"
+    },
+    {
+      "id": "5p2ve0dyb",
+      "memberId": "a27vkf15j",
+      "weekId": "ecgdi2g29",
+      "order": 1,
+      "title": "[PRDK/CPM 운용 SW]]\n공유메모리 구조 변경 및 최적화\n- 공유메모리 구조 작성",
+      "completed": false,
+      "startDate": "2026-09-28",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "wumbozm9j",
+      "memberId": "a27vkf15j",
+      "weekId": "qav0fuypl",
+      "order": 1,
+      "title": "[PRDK/CPM 운용 SW]\n공유메모리 구조 변경 및 최적화\n- SCC-CP와 연계 테스트",
+      "completed": false,
+      "startDate": "2026-10-05",
+      "endDate": "2026-10-09"
+    },
+    {
+      "id": "r174tozfs",
+      "memberId": "a27vkf15j",
+      "weekId": "ifw5ab5ia",
+      "order": 0,
+      "title": "[CPM 운용 SW] \n보드 진단기능 로직 변경\n- 진단 로직 최적화 및 테스트",
+      "completed": false,
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-11"
+    },
+    {
+      "id": "dgwf5cu7e",
+      "memberId": "a27vkf15j",
+      "weekId": "fbmyxzy9p",
+      "order": 0,
+      "title": "[CPM 운용 SW] \nSCC-DI 통신 연계 테스트 \n- 프로토콜 변경 및 최적화\n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-10-26",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "ltztk8d2k",
+      "memberId": "a27vkf15j",
+      "weekId": "758usydzc",
+      "order": 1,
+      "title": "[CPM 운용 SW] \nSCC-TC 통신 연계 테스트 \n- 통신 연계 테스트",
+      "completed": false,
+      "startDate": "2026-11-16",
+      "endDate": "2026-11-20"
+    },
+    {
+      "id": "jqhdy5uj7",
+      "memberId": "a27vkf15j",
+      "weekId": "fdr4kpu2n",
+      "order": 0,
+      "title": "[CPM 운용 SW]\n시스템빌더 사전 통신 기능\n- 기능 구현 및 테스트 진행 (w. 김승필 전임)",
+      "completed": false,
+      "startDate": "2026-04-27",
+      "endDate": "2026-04-30"
+    },
+    {
+      "id": "62ouzgxbf",
+      "memberId": "1lc3qchwn",
+      "weekId": "d0i40ohw4",
+      "order": 4,
+      "title": "TR 107330 매트릭스 테이블 작성(미진한 사항 추가 작성)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "0x463d3b3",
+      "memberId": "a27vkf15j",
+      "weekId": "wmnyw44yw",
+      "order": 0,
+      "title": " [SCC-CP]\n[내부버스] 안전성 검토 지원 (CPM App 작성 )",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-08-28"
+    },
+    {
+      "id": "tzaxxrl1v",
+      "memberId": "lbi",
+      "weekId": "d0i40ohw4",
+      "order": 0,
+      "title": "[교육] Trace32 고급(5일)",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "xnuffxmyg",
+      "memberId": "lbi",
+      "weekId": "53d297afz",
+      "order": 1,
+      "title": "[SCC-CP]\nSD Downloader 방식 변경",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "pw6z1mgw0",
+      "memberId": "lbi",
+      "weekId": "83031vi7c",
+      "order": 0,
+      "title": "[통합문서]\n절차서: SOE",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-17"
+    },
+    {
+      "id": "bxaato9e6",
+      "memberId": "lbi",
+      "weekId": "83031vi7c",
+      "order": 1,
+      "title": "[교육]\nT32 입문 과정",
+      "completed": true,
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-10"
+    },
+    {
+      "id": "s56amsxdl",
+      "memberId": "lbi",
+      "weekId": "53d297afz",
+      "order": 0,
+      "title": "[통합문서] \n보고서 - SOE",
+      "completed": true,
+      "startDate": "2026-07-13",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "xbrfckjeh",
+      "memberId": "lbi",
+      "weekId": "9zwutdqk4",
+      "order": 0,
+      "title": "[STR]\n정적검사 보고서 (문서화 규칙 - SOE )",
+      "completed": true,
+      "startDate": "2026-07-20",
+      "endDate": "2026-07-24"
+    },
+    {
+      "id": "1warvg3xe",
+      "memberId": "lbi",
+      "weekId": "w3",
+      "order": 0,
+      "title": "[단위문서]\n 절차서 - SOE",
+      "completed": true,
+      "startDate": "2026-05-11",
+      "endDate": "2026-05-29"
+    },
+    {
+      "id": "cafv7a7oz",
+      "memberId": "lbi",
+      "weekId": "w4",
+      "order": 0,
+      "title": "[단위문서]\n보고서 - SOE",
+      "completed": true,
+      "startDate": "2026-05-18",
+      "endDate": "2026-05-29"
+    },
+    {
+      "id": "9n5az3c4w",
+      "memberId": "lbi",
+      "weekId": "ih41ojuom",
+      "order": 0,
+      "title": "[통합시험]\nSOE",
+      "completed": true,
+      "startDate": "2026-06-01",
+      "endDate": "2026-07-03"
+    },
+    {
+      "id": "2qt9euxl3",
+      "memberId": "lbi",
+      "weekId": "ih41ojuom",
+      "order": 1,
+      "title": "LS1046 T32 연결 확인",
+      "completed": true,
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-05"
+    },
+    {
+      "id": "v79a97zvs",
+      "memberId": "lbi",
+      "weekId": "wn5bkvw8o",
+      "order": 0,
+      "title": "[클라우디움 문서작업]",
+      "completed": true,
+      "startDate": "2026-06-22",
+      "endDate": "2026-06-26"
+    },
+    {
+      "id": "v9gofqwlj",
+      "memberId": "lbi",
+      "weekId": "uqqr3hq3u",
+      "order": 1,
+      "title": "[SCC-CP]\n1. Watchdog App 작성\n2 Watchdog 테스트",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "29elbuteh",
+      "memberId": "lbi",
+      "weekId": "wmnyw44yw",
+      "order": 3,
+      "title": "[SCC-CP] \nRTC IC 단종 대응(PCF2131)",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-09-04"
+    },
+    {
+      "id": "jgcxxtjc4",
+      "memberId": "lbi",
+      "weekId": "jv1s4ya1p",
+      "order": 2,
+      "title": "[SOE 리팩토링]\n쓰레드 분리",
+      "completed": false,
+      "startDate": "2026-09-07",
+      "endDate": "2026-09-25"
+    },
+    {
+      "id": "3jd8id4fu",
+      "memberId": "lbi",
+      "weekId": "ecgdi2g29",
+      "order": 1,
+      "title": "[SOE 리팩토링]\n버퍼 Lock Swap 제거",
+      "completed": false,
+      "startDate": "2026-09-28",
+      "endDate": "2026-10-16"
+    },
+    {
+      "id": "yc0ou4mkg",
+      "memberId": "lbi",
+      "weekId": "7t1bfbh5d",
+      "order": 1,
+      "title": "[SOE 리팩토링]\n자원 해제 및 정상 종료",
+      "completed": false,
+      "startDate": "2026-10-19",
+      "endDate": "2026-10-23"
+    },
+    {
+      "id": "rq5pnl677",
+      "memberId": "lbi",
+      "weekId": "fbmyxzy9p",
+      "order": 0,
+      "title": "[SOE 리팩토링]\n정지/시작 신호 처리",
+      "completed": false,
+      "startDate": "2026-10-26",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "xjoljoqcb",
+      "memberId": "lbi",
+      "weekId": "65k6o4ftn",
+      "order": 1,
+      "title": "[SOE 리팩토링]\n초기화 실패 재시도",
+      "completed": false,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-06"
+    },
+    {
+      "id": "7xhckjp90",
+      "memberId": "lbi",
+      "weekId": "grmob04bv",
+      "order": 0,
+      "title": "[SOE 리팩토링]\nFPGA 버퍼 Clear 보완",
+      "completed": false,
+      "startDate": "2026-11-09",
+      "endDate": "2026-11-20"
+    },
+    {
+      "id": "3p50g4g9b",
+      "memberId": "lbi",
+      "weekId": "tp6dswb60",
+      "order": 0,
+      "title": "[SOE 리팩토링]\n진단 기능 디버깅",
+      "completed": false,
+      "startDate": "2026-11-23",
+      "endDate": "2026-12-04"
+    },
+    {
+      "id": "p1z9aztlt",
+      "memberId": "lbi",
+      "weekId": "ifw5ab5ia",
+      "order": 0,
+      "title": "[SOE 리팩토링]\n메시지 생성 최적화",
+      "completed": false,
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "h6ndugm4x",
+      "memberId": "lbi",
+      "weekId": "vx0tbufqz",
+      "order": 0,
+      "title": "[SOE 리팩토링]\n부팅 이벤트 송신 보장",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    {
+      "id": "7b65vjduj",
+      "memberId": "lbi",
+      "weekId": "jm1ytth8z",
+      "order": 1,
+      "title": "[SOE 리팩토링]\n패킷 데이터 최적화",
+      "completed": false,
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-08"
+    },
+    {
+      "id": "7oz9s44tz",
+      "memberId": "lbi",
+      "weekId": "ycmokrjja",
+      "order": 0,
+      "title": "[SOE 리팩토링]\n메모리 범위 문제 방지",
+      "completed": false,
+      "startDate": "2027-01-11",
+      "endDate": "2027-01-15"
+    },
+    {
+      "id": "ec0sypj2a",
+      "memberId": "lbi",
+      "weekId": "d0i40ohw4",
+      "order": 2,
+      "title": "[OS upgrade]\n마이그레이션 기술 조사",
+      "completed": false,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "90t89od6j",
+      "memberId": "lbi",
+      "weekId": "wmnyw44yw",
+      "order": 1,
+      "title": "[OS upgrade]\nSDK 확보",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-08-21"
+    },
+    {
+      "id": "gfgwpzigu",
+      "memberId": "lbi",
+      "weekId": "vjvfleo9v",
+      "order": 0,
+      "title": "[OS upgrade]\nLSDK 기술 조사",
+      "completed": false,
+      "startDate": "2026-08-24",
+      "endDate": "2026-08-28"
+    },
+    {
+      "id": "eobdvaiob",
+      "memberId": "lbi",
+      "weekId": "lo6gt8n5l",
+      "order": 0,
+      "title": "[OS upgrade]\nLSDK 2606 HW 사양 조사",
+      "completed": false,
+      "startDate": "2026-08-31",
+      "endDate": "2026-09-04"
+    },
+    {
+      "id": "80cxfpldh",
+      "memberId": "lbi",
+      "weekId": "nepjqe9lk",
+      "order": 2,
+      "title": "[OS upgrade]\nLSDK2606 빌드",
+      "completed": false,
+      "startDate": "2026-09-14",
+      "endDate": "2026-09-25"
+    },
+    {
+      "id": "v63ns9bk6",
+      "memberId": "lbi",
+      "weekId": "19iv3e6lv",
+      "order": 1,
+      "title": "[OS upgrade]\n타겟 보드 다운로드",
+      "completed": false,
+      "startDate": "2026-09-21",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "lmjh36e1l",
+      "memberId": "lbi",
+      "weekId": "qav0fuypl",
+      "order": 0,
+      "title": "[OS upgrade]\nBootloader 마이그레이션",
+      "completed": false,
+      "startDate": "2026-10-05",
+      "endDate": "2026-10-30"
+    },
+    {
+      "id": "3es3h50dl",
+      "memberId": "lbi",
+      "weekId": "65k6o4ftn",
+      "order": 0,
+      "title": "[OS upgrade]\nKernel 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-27"
+    },
+    {
+      "id": "r1fx2mi97",
+      "memberId": "lbi",
+      "weekId": "mcpi2bni1",
+      "order": 0,
+      "title": "[OS upgrade]\nRamdisk 마이그레이션",
+      "completed": false,
+      "startDate": "2026-11-30",
+      "endDate": "2026-12-25"
+    },
+    {
+      "id": "dkklituwz",
+      "memberId": "lbi",
+      "weekId": "jm1ytth8z",
+      "order": 0,
+      "title": "[OS upgrade]\nApp 동작 테스트",
+      "completed": false,
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-01"
+    },
+    {
+      "id": "alqpvk44q",
+      "memberId": "lbi",
+      "weekId": "odxs9mtm7",
+      "order": 0,
+      "title": "[OS upgrade]\n신규 Driver 추가",
+      "completed": false,
+      "startDate": "2027-01-04",
+      "endDate": "2027-01-15"
+    },
+    {
+      "id": "71gv6oib9",
+      "memberId": "lbi",
+      "weekId": "lnu4bl77a",
+      "order": 0,
+      "title": "[OPC-UA]\n요구사항 분석 (OPC-UA)",
+      "completed": false,
+      "startDate": "2027-01-18",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "r314vwend",
+      "memberId": "lbi",
+      "weekId": "wuy7dzjvs",
+      "order": 0,
+      "title": "[OPC-UA]\n기술 조사",
+      "completed": false,
+      "startDate": "2027-01-25",
+      "endDate": "2027-02-19"
+    },
+    {
+      "id": "u3fajgca9",
+      "memberId": "lbi",
+      "weekId": "mrs8it8mc",
+      "order": 0,
+      "title": "[OPC-UA]\n개발 환경 구성",
+      "completed": false,
+      "startDate": "2027-02-15",
+      "endDate": "2027-02-26"
+    },
+    {
+      "id": "9yfz55nvq",
+      "memberId": "lbi",
+      "weekId": "cyro0eof6",
+      "order": 0,
+      "title": "[OPC-UA]\nPoC - Windows",
+      "completed": false,
+      "startDate": "2027-03-01",
+      "endDate": "2027-03-12"
+    },
+    {
+      "id": "sf76rsqli",
+      "memberId": "lbi",
+      "weekId": "m3y5w5c08",
+      "order": 0,
+      "title": "[OPC-UA]\n라이브러리 포팅",
+      "completed": false,
+      "startDate": "2027-03-08",
+      "endDate": "2027-03-19"
+    },
+    {
+      "id": "kydv92dbj",
+      "memberId": "lbi",
+      "weekId": "y1ho160lp",
+      "order": 0,
+      "title": "[OPC-UA]\nPoC 포팅",
+      "completed": false,
+      "startDate": "2027-03-22",
+      "endDate": "2027-03-26"
+    },
+    {
+      "id": "nz30wsx5h",
+      "memberId": "lbi",
+      "weekId": "hr1syp9qd",
+      "order": 0,
+      "title": "[OPC-UA]\n1. SOE 요구사항 분석,\n2. OPC-UA 상세 설계\n3. Browse, Read/Write 구현",
+      "completed": false,
+      "startDate": "2027-03-29",
+      "endDate": "2027-04-02"
+    },
+    {
+      "id": "i9yibjemn",
+      "memberId": "lbi",
+      "weekId": "2gsvlx3el",
+      "order": 0,
+      "title": "[OPC-UA]\nSubscription, MonitoredItem, 콜백 처리",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-09"
+    },
+    {
+      "id": "z9n546qrv",
+      "memberId": "lbi",
+      "weekId": "66nhyv2e1",
+      "order": 0,
+      "title": "[OPC-UA]\n인증서, 암호화 및 사용자 인증 처리",
+      "completed": false,
+      "startDate": "2027-04-12",
+      "endDate": "2027-04-16"
+    },
+    {
+      "id": "utul380mk",
+      "memberId": "lbi",
+      "weekId": "1tnckseuy",
+      "order": 0,
+      "title": "[OPC-UA]\n재접속, Session, Subscription 복구 처리",
+      "completed": false,
+      "startDate": "2027-04-19",
+      "endDate": "2027-04-23"
+    },
+    {
+      "id": "k8h7rn1n7",
+      "memberId": "lbi",
+      "weekId": "fdr4kpu2n",
+      "order": 0,
+      "title": "[OPC-UA]\nSOE 애플리케이션 통합",
+      "completed": false,
+      "startDate": "2027-04-26",
+      "endDate": "2027-04-30"
+    },
+    {
+      "id": "euql30qtf",
+      "memberId": "lbi",
+      "weekId": "9hrhvh4no",
+      "order": 0,
+      "title": "[OPC-UA]\n에이징 테스트 및 결함 수정",
+      "completed": false,
+      "startDate": "2027-05-03",
+      "endDate": "2027-05-07"
+    },
+    {
+      "id": "3ud2xm47l",
+      "memberId": "lbi",
+      "weekId": "d0i40ohw4",
+      "order": 1,
+      "title": "[포맷] 개발환경 구축",
+      "completed": true,
+      "startDate": "2026-08-03",
+      "endDate": "2026-08-07"
+    },
+    {
+      "id": "60qdfd4xx",
+      "memberId": "lbi",
+      "weekId": "jv1s4ya1p",
+      "order": 1,
+      "title": "[OS upgrade]\nOS build Doker Container 구축 배포",
+      "completed": false,
+      "startDate": "2026-09-07",
+      "endDate": "2026-09-11"
+    },
+    {
+      "id": "jxb8r7ww2",
+      "memberId": "70nio19ti",
+      "weekId": "mcpi2bni1",
+      "order": 0,
+      "title": "TIM 아키텍쳐 구조 및 기존 코드 분석 세미나",
+      "completed": false,
+      "startDate": "2026-11-30",
+      "endDate": "2026-12-11"
+    },
+    {
+      "id": "jvy6gqdw5",
+      "memberId": "1lc3qchwn",
+      "weekId": "2gsvlx3el",
+      "order": 1,
+      "title": "TR 107330/DI&C\n추가 개선 항목 식별 및 구현",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-06-25"
+    },
+    {
+      "id": "mj3zuidbc",
+      "memberId": "1lc3qchwn",
+      "weekId": "y1ho160lp",
+      "order": 0,
+      "title": "[COSA-Q CPM] 안정화 : ",
+      "completed": false,
+      "startDate": "2027-03-22",
+      "endDate": "2027-04-02"
+    },
+    {
+      "id": "b4undxaqi",
+      "memberId": "70nio19ti",
+      "weekId": "wuy7dzjvs",
+      "order": 0,
+      "title": "[COSA-Q AOM] 안정화",
+      "completed": false,
+      "startDate": "2027-01-25",
+      "endDate": "2027-02-05"
+    },
+    {
+      "id": "copjjjkkp",
+      "memberId": "1lc3qchwn",
+      "weekId": "9hrhvh4no",
+      "order": 0,
+      "title": "[COSA-Q CPM]\n진단 관련 기능 개선",
+      "completed": false,
+      "startDate": "2027-05-03",
+      "endDate": "2027-05-07"
+    },
+    {
+      "id": "n3cknue9l",
+      "memberId": "m2",
+      "weekId": "odxs9mtm7",
+      "order": 0,
+      "title": "[COSA-Q CPM] 보드 Bring Up(w. 류승완)",
+      "completed": false,
+      "startDate": "2027-01-04",
+      "endDate": "2027-03-19"
+    },
+    {
+      "id": "isakd9gvf",
+      "memberId": "m2",
+      "weekId": "9186455ix",
+      "order": 1,
+      "title": "[COSA-Q AOM] 보드 Bring Up 지원(w. 류승완)",
+      "completed": false,
+      "startDate": "2026-12-14",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "e2vpsqavd",
+      "memberId": "m2",
+      "weekId": "wpnh6hzky",
+      "order": 0,
+      "title": "[COSA-Q TIM] 보드 Bring Up 지원(w. 류승완)",
+      "completed": false,
+      "startDate": "2027-02-22",
+      "endDate": "2027-04-09"
+    },
+    {
+      "id": "mx142850v",
+      "memberId": "1lc3qchwn",
+      "weekId": "jv1s4ya1p",
+      "order": 1,
+      "title": "[안정화] CPM#1 Slot 적색 점등 문제 지원 및 디버깅 환경 구성",
+      "completed": false,
+      "startDate": "2026-09-07",
+      "endDate": "2026-09-18"
+    },
+    {
+      "id": "0q7cc6xe0",
+      "memberId": "1lc3qchwn",
+      "weekId": "ecgdi2g29",
+      "order": 0,
+      "title": "[안정화] Dummy Load 함수로 최대 LOAD 모사 구현",
+      "completed": false,
+      "startDate": "2026-09-28",
+      "endDate": "2026-10-09"
+    },
+    {
+      "id": "pbl9acw5j",
+      "memberId": "1lc3qchwn",
+      "weekId": "vx0tbufqz",
+      "order": 0,
+      "title": "[안정화] 1차 검토 결과 레포팅 및 대응",
+      "completed": false,
+      "startDate": "2026-12-21",
+      "endDate": "2027-01-01"
+    },
+    {
+      "id": "os29uvpn7",
+      "memberId": "70nio19ti",
+      "weekId": "73920hx6k",
+      "order": 0,
+      "title": "COSA-Q TIM HW 아키텍쳐 검토(DSP EVK기본 검토)",
+      "completed": false,
+      "startDate": "2027-02-08",
+      "endDate": "2027-02-12"
+    },
+    {
+      "id": "h91auu61f",
+      "memberId": "70nio19ti",
+      "weekId": "mrs8it8mc",
+      "order": 0,
+      "title": "[COSA-Q  TIM] EVK에 동작 테스트( 마이그레이션)",
+      "completed": false,
+      "startDate": "2027-02-15",
+      "endDate": "2027-02-19"
+    },
+    {
+      "id": "84q74z5zm",
+      "memberId": "70nio19ti",
+      "weekId": "hr1syp9qd",
+      "order": 0,
+      "title": "[COSA-Q TIM] 안정화",
+      "completed": false,
+      "startDate": "2027-03-29",
+      "endDate": "2027-04-09"
+    },
+    {
+      "id": "cbhbht9in",
+      "memberId": "70nio19ti",
+      "weekId": "2gsvlx3el",
+      "order": 0,
+      "title": "TR 107330/DI&C\n추가 개선 항목 식별 ",
+      "completed": false,
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-16"
+    },
+    {
+      "id": "ojdoaxtn7",
+      "memberId": "lbi",
+      "weekId": "uqqr3hq3u",
+      "order": 2,
+      "title": "DI&C_ISG_04 관련 답변 작성",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "641v07hwc",
+      "memberId": "a27vkf15j",
+      "weekId": "uqqr3hq3u",
+      "order": 4,
+      "title": "DI&C_ISG_04 관련 답변 작성",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "myy302pws",
+      "memberId": "lbi",
+      "weekId": "wmnyw44yw",
+      "order": 4,
+      "title": "[OS upgrade]\nDoker Container 구축 추가 검토",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-09-04"
+    },
+    {
+      "id": "1q4vap971",
+      "memberId": "m1",
+      "weekId": "uqqr3hq3u",
+      "order": 0,
+      "title": "COSA-IDE: 변수 관리",
+      "completed": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-14"
+    },
+    {
+      "id": "zk6tdd2le",
+      "memberId": "m1",
+      "weekId": "nepjqe9lk",
+      "order": 1,
+      "title": "COSA-IDE:  워크스페이스 관리",
+      "completed": false,
+      "startDate": "2026-09-14",
+      "endDate": "2026-10-02"
+    },
+    {
+      "id": "99f84q0z6",
+      "memberId": "m1",
+      "weekId": "ycmokrjja",
+      "order": 0,
+      "title": "COSA-IDE:  알파테스트 진행",
+      "completed": false,
+      "startDate": "2027-01-11",
+      "endDate": "2027-01-22"
+    },
+    {
+      "id": "x67eoi7zy",
+      "memberId": "m1",
+      "weekId": "wuy7dzjvs",
+      "order": 0,
+      "title": "COSA-IDE:  알파테스트 결과 검토 및 Fix",
+      "completed": false,
+      "startDate": "2027-01-25",
+      "endDate": "2027-02-05"
+    },
+    {
+      "id": "fs19l1eo2",
+      "memberId": "m1",
+      "weekId": "73920hx6k",
+      "order": 0,
+      "title": "COSA-IDE:  베타 테스트 진행 (가능한 외부)",
+      "completed": false,
+      "startDate": "2027-02-08",
+      "endDate": "2027-02-19"
+    },
+    {
+      "id": "pwf5h4aoi",
+      "memberId": "m1",
+      "weekId": "wpnh6hzky",
+      "order": 0,
+      "title": "COSA-IDE:  베타 테스트 결과 검토 및 Fix",
+      "completed": false,
+      "startDate": "2027-02-22",
+      "endDate": "2027-03-05"
+    },
+    {
+      "id": "x0u7ysfbr",
+      "memberId": "1lc3qchwn",
+      "weekId": "wmnyw44yw",
+      "order": 1,
+      "title": "테스트 추가",
+      "completed": false,
+      "startDate": "2026-08-17",
+      "endDate": "2026-08-21"
+    }
+  ]
+}

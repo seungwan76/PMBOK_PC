@@ -1,0 +1,14 @@
+{
+  "name": "pmbok-manager",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PMBOK Manager Toolkit (Tauri v2 + Rust)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-desktop.mjs",
+    "build:exe": "node scripts/build-desktop.mjs",
+    "build:folder": "node scripts/build-desktop.mjs --folder",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "clean": "node -e \"import('node:fs').then(fs => ['dist', 'src-tauri/target'].forEach(d => fs.rmSync(d, { recursive: true, force: true })))\""
+  }
+}

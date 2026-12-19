@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V-모델 시간축 타임라인 Master</title>
+    <!-- Tailwind CSS (로컬 오프라인 버전) -->
+    <script src="./tailwind-cdn.js"></script>
+    <!-- SortableJS for Drag and Drop (로컬 오프라인 버전) -->
+    <script src="./sortable.min.js"></script>
+
+
+    <style>
+        /* UI 전체를 115% 확대 */
+        body {
+            zoom: 1.15;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f8fafc; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* 리스트 아이템 스타일 */
+        .sortable-ghost { opacity: 0.3; background-color: #6366f1; border: 1px dashed #4338ca; }
+        .timeline-item { cursor: grab; transition: transform 0.2s; }
+        .timeline-item:active { cursor: grabbing; }
+        
+        /* 펜슬/마우스 호버 시 아이콘 표시 개선 */
+        @media (any-hover: hover) {
+            .timeline-item:hover .item-actions {
+                opacity: 1 !important;
+            }
+        }
+        
+        /* 간트 바 스타일 */
+        .gantt-bar { 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            position: absolute;
+            z-index: 10;
+            user-select: none;
+            border: 1px solid rgba(255,255,255,0.2);
+            touch-action: none; /* 브라우저 스크롤 대신 간트 바 드래그만 전담하도록 요소에만 적용 */
+        }
+
+        /* 조절 핸들 */
+        .move-handle, .resize-handle { 
+            position: absolute; 
+            top: 0; 
+            bottom: 0; 
+            width: 14px; 
+            cursor: ew-resize; 
+            z-index: 30;
+            background: rgba(255,255,255,0.1);
+        }
+        .move-handle { left: 0; }
+        .resize-handle { right: 0; }
+        .gantt-bar:hover { filter: brightness(1.05); }
+        .gantt-bar.dragging {
+            z-index: 40;
+            filter: brightness(1.08);
+            box-shadow: 0 8px 20px rgba(15,23,42,0.28);
+        }
+        .gantt-bar-body {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+        }
+        .gantt-bar.dragging .gantt-bar-body,
+        .gantt-bar-body:active {
+            cursor: grabbing;
+        }
+        .gantt-row-wrapper.drop-before::before,
+        .gantt-row-wrapper.drop-after::after {
+            content: '';
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(37, 99, 235, 0.9);
+            box-shadow: 0 0 0 1px rgba(191, 219, 254, 0.9);
+            pointer-events: none;
+        }
+        .gantt-row-wrapper.drop-before::before { top: -2px; }
+        .gantt-row-wrapper.drop-after::after { bottom: -2px; }
+        .gantt-row-wrapper.drag-source .gantt-bar {
+            opacity: 0.86;
+        }
+
+        .highlight-active { background-color: #fef08a !important; border: 2px solid #facc15 !important; }
+        
+        .gantt-grid {
+            position: relative;
+            background-color: #f8fafc;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .gantt-row-wrapper { 
+            position: absolute; 
+            width: 100%; 
+            pointer-events: none;
+        }
+        .gantt-bar { pointer-events: auto; }
+    </style>
+</head>
+<!-- 전체 스크롤을 원천 차단하기 위해 fixed inset-0 추가 -->
+<body class="bg-slate-50 text-slate-800 font-sans fixed inset-0 flex flex-col overflow-hidden w-full h-full">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white p-3 shadow-md flex flex-wrap justify-between items-center gap-4 z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <button onclick="handleSaveToServer()" title="서버에 저장" class="hover:scale-110 active:scale-95 transition-all outline-none flex items-center justify-center p-0 bg-transparent border-none cursor-pointer">
+                <svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="8,4 8,40 40,40" /><line x1="14" y1="14" x2="26" y2="14" stroke-width="6" stroke-linecap="round" /><line x1="24" y1="26" x2="36" y2="26" stroke-width="6" stroke-linecap="round" /></svg>
+            </button>
+            <div>
+                <h1 class="text-xl font-bold leading-tight">V-모델 시간축 타임라인 Master</h1>
+                <p class="text-[11px] text-slate-300">좌우 스크롤 독립 분리 | 헤더 완벽 고정 | 영업일 산정</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-2 bg-slate-800 px-2 py-1 rounded border border-slate-700">
+                <label class="text-[11px] font-medium text-slate-300">기준일:</label>
+                <input type="date" id="projectStartDate" class="bg-slate-700 text-white text-[11px] border-none rounded px-1 outline-none" onchange="recalculateAndRender()">
+            </div>
+            
+            <div class="flex items-center gap-1.5 bg-slate-800 px-2 py-1.5 rounded border border-slate-700 cursor-pointer" onclick="toggleOption('autoLink')">
+                <input type="checkbox" id="autoLinkToggle" class="cursor-pointer">
+                <label class="text-[11px] font-medium text-slate-300 cursor-pointer select-none">자동 연동</label>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-800 px-2 py-1.5 rounded border border-slate-700 cursor-pointer" onclick="toggleOption('workingDay')">
+                <input type="checkbox" id="workingDayToggle" class="cursor-pointer" checked>
+                <label class="text-[11px] font-medium text-slate-300 cursor-pointer select-none">영업일(주말제외)</label>
+            </div>
+
+            <!-- 새 이벤트 버튼 대신 그룹 통합 버튼 적용 -->
+            <button onclick="openMergeModal()" class="bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded shadow transition text-[11px] font-semibold flex items-center gap-1 text-white">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="18" r="3"></circle>
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <path d="M6 21V9a9 9 0 0 0 9 9"></path>
+                </svg>
+                그룹 통합
+            </button>
+
+            <label class="bg-slate-700 text-white px-3 py-1.5 rounded shadow cursor-pointer hover:bg-slate-600 transition text-[11px] font-semibold">
+                불러오기
+                <input type="file" id="fileInput" accept=".json,.js" class="hidden" onchange="handleFileUpload(event)">
+            </label>
+            <button onclick="exportData('json')" class="bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded shadow transition text-[11px] font-semibold">
+                내보내기
+            </button>
+        </div>
+    </header>
+
+    <div id="messageBox" class="hidden w-full p-2 text-xs text-center font-bold z-50 absolute top-16 left-0 right-0 max-w-sm mx-auto rounded shadow-lg"></div>
+
+    <!-- Main 레이아웃 완전 고정 (absolute inset-0 래핑 기법) -->
+    <main class="flex-1 relative min-h-0 overflow-hidden">
+        <div class="absolute inset-0 flex flex-col md:flex-row">
+            
+            <!-- Left Panel -->
+            <div class="w-full md:w-[26%] lg:w-[24%] bg-white border-r border-slate-200 flex flex-col z-10 shadow-sm relative shrink-0">
+                <div class="p-2 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">
+                    <h2 class="font-bold text-slate-700 text-xs">실행 순서</h2>
+                    <span class="text-[9px] text-slate-500">드래그 순서 변경</span>
+                </div>
+                <!-- 좌측 스크롤 영역 독립화 -->
+                <div class="flex-1 relative min-h-0 bg-slate-100">
+                    <div id="timelineList" class="absolute inset-0 overflow-y-auto scroll-smooth">
+                        <div id="timelineContent" class="p-2 space-y-3 relative min-h-full pb-80"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="flex-1 bg-white flex flex-col relative overflow-hidden min-w-0">
+                <div class="p-2 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0 shadow-sm z-20">
+                    <h2 class="font-bold text-slate-700 text-xs">프로젝트 진행 상황</h2>
+                    <div class="flex items-center gap-3">
+                        <span class="hidden xl:inline-flex text-[10px] text-slate-500">가로 드래그: 일정, 세로 드래그: 순서</span>
+                        <div class="flex bg-slate-200 p-0.5 rounded border border-slate-300">
+                            <button id="btnWeekly" onclick="setViewMode('weekly')" class="px-2 py-0.5 text-[10px] font-bold rounded bg-white shadow-sm text-blue-600 transition">주간</button>
+                            <button id="btnMonthly" onclick="setViewMode('monthly')" class="px-2 py-0.5 text-[10px] font-bold rounded text-slate-500 hover:text-slate-700 transition">월간</button>
+                        </div>
+                        <span class="text-[10px] font-medium text-blue-700 bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full shadow-sm" id="totalDurationBadge"></span>
+                    </div>
+                </div>
+                
+                <!-- 우측 간트 차트 스크롤 영역 독립화 -->
+                <div class="flex-1 relative bg-slate-50 min-h-0 w-full" id="ganttViewport">
+                    <div class="absolute inset-0 flex flex-col">
+                        <div class="flex border-b border-slate-300 bg-slate-100 shrink-0 z-20 shadow-sm">
+                            <div id="ganttHeaderWrapper" class="flex-1 overflow-hidden cursor-grab select-none">
+                                <div id="ganttHeader" class="min-w-[1200px] flex h-6 text-[10px] font-bold text-slate-500"></div>
+                            </div>
+                            <div id="ganttHeaderGutter" class="shrink-0 bg-slate-100" style="width:0px;"></div>
+                        </div>
+                        
+                        <div id="ganttBody" class="flex-1 overflow-y-auto overflow-x-auto relative scroll-smooth gantt-grid cursor-grab" onscroll="syncHeaderScroll(this)">
+                            <div id="ganttInnerContainer" class="min-w-[1200px] relative">
+                                <div id="ganttGridLines" class="absolute top-0 left-0 right-0 flex z-0 pointer-events-none"></div>
+                                <div id="ganttRowsContainer" class="absolute top-0 left-0 right-0 z-10"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- Context Menu -->
+    <div id="contextMenu" class="hidden fixed bg-white shadow-xl border border-slate-200 rounded py-1 z-50 w-28 text-xs overflow-hidden transform transition-opacity duration-150">
+        <button onclick="changeStatus('pending')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-inner"></span>대기
+        </button>
+        <button onclick="changeStatus('progress')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-green-500 shadow-inner"></span>진행
+        </button>
+        <button onclick="changeStatus('delayed')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-inner"></span>지연
+        </button>
+        <button onclick="changeStatus('completed')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-500 shadow-inner"></span>완료
+        </button>
+        <button onclick="changeStatus('others')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-500 shadow-inner"></span>기타
+        </button>
+    </div>
+
+    <!-- Add Item Modal -->
+    <div id="addModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden justify-center items-center z-50">
+        <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-xl">
+            <h2 class="text-lg font-bold mb-4 text-slate-800">새 이벤트 추가</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">제목</label>
+                    <input type="text" id="newItemTitle" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">그룹</label>
+                    <div class="flex gap-2">
+                        <select id="newItemGroupSelect" class="flex-1 border border-slate-300 rounded px-3 py-2 text-sm bg-white" onchange="toggleNewGroupInput()"></select>
+                        <input type="text" id="newItemGroupInput" class="hidden flex-1 border border-slate-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="새 그룹 이름">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">기간(일)</label>
+                    <input type="number" id="newItemDuration" value="5" min="1" class="w-full border border-slate-300 rounded px-3 py-2 text-sm text-right">
+                </div>
+                <div class="flex justify-end gap-2 mt-5">
+                    <button onclick="closeAddModal()" class="px-4 py-2 bg-slate-100 rounded text-xs font-semibold text-slate-700">취소</button>
+                    <button onclick="saveNewItem()" class="px-4 py-2 bg-blue-600 text-white rounded text-xs font-semibold shadow">추가하기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Merge Groups Modal -->
+    <div id="mergeModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden justify-center items-center z-50">
+        <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-xl">
+            <h2 class="text-lg font-bold mb-4 text-slate-800">그룹 통합 (새 그룹 생성)</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">기준 그룹</label>
+                    <select id="mergeTargetGroup" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">합쳐질 그룹</label>
+                    <select id="mergeSourceGroup" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">새 그룹 이름 (선택)</label>
+                    <input type="text" id="mergeNewGroupName" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="비워두면 자동 생성">
+                </div>
+                <div class="flex justify-end gap-2 mt-5">
+                    <button onclick="closeMergeModal()" class="px-4 py-2 bg-slate-100 rounded text-xs font-semibold text-slate-700">취소</button>
+                    <button onclick="executeMerge()" class="px-4 py-2 bg-indigo-600 text-white rounded text-xs font-semibold shadow">통합본 만들기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Utilities ---
+        function formatDate(date) { 
+            if (!date) return "--/--";
+            const yy = date.getFullYear().toString().slice(2);
+            const mm = date.getMonth() + 1;
+            const dd = date.getDate();
+            return `${yy}/${mm}/${dd}`; 
+        }
+
+        function parseLocalDate(str) {
+            if (str instanceof Date) return new Date(str.getFullYear(), str.getMonth(), str.getDate());
+            if (typeof str === 'string') {
+                const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(str.trim());
+                if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            }
+            const d = new Date(str || Date.now());
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        }
+
+        function formatInputDate(date) {
+            const d = date instanceof Date ? date : new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function getStatusTheme(status) {
+            switch (status) {
+                case 'pending': return { bg: 'bg-blue-500', name: '대기', text: 'text-blue-700', badgeBg: 'bg-blue-100' };
+                case 'delayed': return { bg: 'bg-red-500', name: '지연', text: 'text-red-700', badgeBg: 'bg-red-100' };
+                case 'completed': return { bg: 'bg-slate-500', name: '완료', text: 'text-slate-700', badgeBg: 'bg-slate-100' };
+                case 'others': return { bg: 'bg-purple-500', name: '기타', text: 'text-purple-700', badgeBg: 'bg-purple-100' };
+                case 'progress':
+                default: return { bg: 'bg-green-500', name: '진행', text: 'text-green-700', badgeBg: 'bg-green-100' };
+            }
+        }
+
+        function getStartOfWeek(date) { const d = new Date(date); d.setDate(d.getDate() - d.getDay()); d.setHours(0,0,0,0); return d; }
+        function getStartOfMonth(date) { const d = new Date(date); return new Date(d.getFullYear(), d.getMonth(), 1); }
+
+        // --- State Management ---
+        let projectData = [
+            { id: 'sw1', group: 'SW Track', title: '요구사항 분석', duration: 10, offsetDays: 0, status: 'completed' },
+            { id: 'sw2', group: 'SW Track', title: '시스템 아키텍처 설계', duration: 15, offsetDays: 0, status: 'progress' },
+            { id: 'hw1', group: 'HW Track', title: '회로 설계', duration: 20, offsetDays: 0, status: 'progress' }
+        ];
+
+        let collapsedGroups = new Set();
+        let viewMode = 'weekly';
+        let currentContextId = null;
+        let sortableInstances = [];
+        let currentTotalChartMs = 0;
+        window.currentChartStartMs = 0;
+
+        let isDragging = false; 
+        let dragSuppressClickUntil = 0;
+        let pendingViewportAction = null;
+
+        // --- Date Logic ---
+        function skipWeekend(date, dir = 1) {
+            let d = new Date(date);
+            const toggle = document.getElementById('workingDayToggle');
+            const useWorkingDays = toggle ? toggle.checked : true;
+            if (!useWorkingDays) return d;
+            while (d.getDay() === 0 || d.getDay() === 6) { d.setDate(d.getDate() + dir); }
+            return d;
+        }
+
+        function addDays(startDate, days) {
+            let d = new Date(startDate);
+            const toggle = document.getElementById('workingDayToggle');
+            const useWorkingDays = toggle ? toggle.checked : true;
+            if (!useWorkingDays) { d.setDate(d.getDate() + days); return d; }
+            let added = 0;
+            let dir = days < 0 ? -1 : 1;
+            let absDays = Math.abs(days);
+            while (added < absDays) {
+                d.setDate(d.getDate() + dir);
+                if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+            }
+            return d;
+        }
+
+        function getWorkingDaysDiff(start, target) {
+            let d = new Date(start); d.setHours(0,0,0,0);
+            let t = new Date(target); t.setHours(0,0,0,0);
+            const toggle = document.getElementById('workingDayToggle');
+            const useWorkingDays = toggle ? toggle.checked : true;
+            if (!useWorkingDays) return Math.round((t - d) / 86400000);
+            let diff = 0;
+            if (d.getTime() === t.getTime()) return 0;
+            let dir = d < t ? 1 : -1;
+            let cur = new Date(d);
+            while (cur.getTime() !== t.getTime()) {
+                if (!useWorkingDays || (cur.getDay() !== 0 && cur.getDay() !== 6)) diff += dir;
+                cur.setDate(cur.getDate() + dir);
+            }
+            return diff;
+        }
+
+        function compensateAndRecalculate(activeTaskId, snapshots, options = {}) {
+            const startDateEl = document.getElementById('projectStartDate');
+            const projectStart = parseLocalDate(startDateEl && startDateEl.value ? startDateEl.value : new Date());
+            const lockSnapshots = options.lockSnapshots === true;
+            const autoLinkToggle = document.getElementById('autoLinkToggle');
+            const isAutoLink = !lockSnapshots && (autoLinkToggle ? autoLinkToggle.checked : false);
+            const groups = [...new Set(projectData.map(item => item.group))];
+
+            let globalMinStart = new Date(projectStart);
+            let globalMaxEnd = new Date(projectStart);
+
+            groups.forEach(groupName => {
+                let currentStartDate = skipWeekend(projectStart);
+                let activeFound = false;
+                
+                projectData.filter(item => item.group === groupName).forEach(item => {
+                    if (item.id === activeTaskId) activeFound = true;
+                    
+                    if (!isAutoLink && snapshots[item.id]) {
+                        if (lockSnapshots || activeTaskId === 'ALL' || (activeFound && item.id !== activeTaskId)) {
+                            item.offsetDays = getWorkingDaysDiff(currentStartDate, snapshots[item.id]);
+                        }
+                    }
+
+                    let start = addDays(currentStartDate, item.offsetDays || 0);
+                    item.startDate = skipWeekend(start, (item.offsetDays || 0) < 0 ? -1 : 1);
+                    item.endDate = addDays(item.startDate, (item.duration || 1) - 1);
+                    
+                    if (item.startDate < globalMinStart) globalMinStart = new Date(item.startDate);
+                    if (item.endDate > globalMaxEnd) globalMaxEnd = new Date(item.endDate);
+
+                    currentStartDate = skipWeekend(addDays(item.endDate, 1));
+                });
+            });
+
+            if (projectData.length > 0) {
+                const totalCalendarDays = Math.round((globalMaxEnd - globalMinStart) / 86400000) + 1;
+                let totalWorkingDays = 0;
+                let cur = new Date(globalMinStart);
+                cur.setHours(0,0,0,0);
+                let maxD = new Date(globalMaxEnd);
+                maxD.setHours(0,0,0,0);
+                while (cur <= maxD) {
+                    if (cur.getDay() !== 0 && cur.getDay() !== 6) totalWorkingDays++;
+                    cur.setDate(cur.getDate() + 1);
+                }
+
+                const badge = document.getElementById('totalDurationBadge');
+                if(badge) badge.innerText = `${globalMinStart.toLocaleDateString()} ~ ${globalMaxEnd.toLocaleDateString()} (총 ${totalWorkingDays}일 / ${totalCalendarDays}일)`;
+            }
+        }
+
+        function calculateDates() { 
+            compensateAndRecalculate(null, {}); 
+        }
+        
+        function recalculateAndRender() {
+            if (!isDragging) {
+                calculateDates();
+                render();
+            }
+        }
+
+        function saveToLocal() {
+            try {
+                const startDateEl = document.getElementById('projectStartDate');
+                const dataObj = {
+                    projectStartDate: startDateEl ? startDateEl.value : '',
+                    tasks: projectData
+                };
+                const dataStr = JSON.stringify(dataObj);
+                localStorage.setItem('gantt_simple_default', dataStr);
+            } catch (e) {}
+        }
+
+        // --- UI Rendering ---
+        function render() {
+            saveToLocal();
+            renderList();
+            requestAnimationFrame(() => {
+                renderGantt();
+                syncGanttHeight();
+                applyPendingViewportAction();
+            });
+        }
+
+        function applyPendingViewportAction() {
+            if (!pendingViewportAction) return;
+
+            const timelineList = document.getElementById('timelineList');
+            const action = pendingViewportAction;
+            pendingViewportAction = null;
+            if (!timelineList) return;
+
+            if (action.type === 'bottom') {
+                timelineList.scrollTop = timelineList.scrollHeight;
+                return;
+            }
+
+            if (action.type === 'task') {
+                const el = document.querySelector(`.timeline-item[data-id="${action.id}"]`);
+                if (el) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        }
+
+        function syncGanttHeight() {
+            const c = document.getElementById('timelineContent');
+            const r = document.getElementById('ganttRowsContainer');
+            const g = document.getElementById('ganttGridLines');
+            const inner = document.getElementById('ganttInnerContainer');
+            const btn = document.getElementById('addNewGroupBtn');
+            const ganttBody = document.getElementById('ganttBody');
+            const headerGutter = document.getElementById('ganttHeaderGutter');
+            
+            if (c && r && g && inner && btn) {
+                // 전체 스크롤 영역 높이(좌우 독립 스크롤을 위해 높이만 일치)
+                const totalHeight = c.scrollHeight;
+                // '새 그룹 추가' 버튼의 하단 위치까지만 시각적 그리드 표시
+                const contentHeight = btn.offsetTop + btn.offsetHeight;
+                
+                g.style.height = `${contentHeight}px`; 
+                r.style.height = `${totalHeight}px`;
+                inner.style.height = `${totalHeight}px`;
+            }
+
+            if (ganttBody && headerGutter) {
+                const scrollbarW = Math.max(0, ganttBody.offsetWidth - ganttBody.clientWidth);
+                headerGutter.style.width = `${scrollbarW}px`;
+            }
+        }
+
+        // 우측 헤더 가로 스크롤 동기화
+        function syncHeaderScroll(el) {
+            const headerWrapper = document.getElementById('ganttHeaderWrapper');
+            if (headerWrapper) headerWrapper.scrollLeft = el.scrollLeft;
+        }
+
+        function renderList() {
+            const listEl = document.getElementById('timelineContent');
+            if(!listEl) return;
+            
+            // 그룹들을 담을 전용 컨테이너 생성 (이 영역 안에서만 그룹 순서 변경이 일어나도록 제한)
+            listEl.innerHTML = '<div id="groupsContainer" class="space-y-3 w-full"></div>';
+            const groupsContainer = document.getElementById('groupsContainer');
+
+            sortableInstances.forEach(s => s.destroy());
+            sortableInstances = [];
+            
+            const groups = [...new Set(projectData.map(item => item.group))];
+            groups.forEach(groupName => {
+                const isCollapsed = collapsedGroups.has(groupName);
+                const groupItems = projectData.filter(item => item.group === groupName);
+                let rangeStr = "";
+                if (groupItems.length > 0 && groupItems[0].startDate) {
+                    const min = new Date(Math.min(...groupItems.map(t => t.startDate.getTime())));
+                    const max = new Date(Math.max(...groupItems.map(t => t.endDate.getTime())));
+                    
+                    let groupWorkingDays = 0;
+                    let cur = new Date(min);
+                    cur.setHours(0,0,0,0);
+                    let maxD = new Date(max);
+                    maxD.setHours(0,0,0,0);
+                    while (cur <= maxD) {
+                        if (cur.getDay() !== 0 && cur.getDay() !== 6) groupWorkingDays++;
+                        cur.setDate(cur.getDate() + 1);
+                    }
+
+                    rangeStr = `${formatDate(min)} ~ ${formatDate(max)} (총 ${groupWorkingDays}일)`;
+                }
+                
+                // 그룹 헤더에 cursor-grab active:cursor-grabbing 및 group-drag-handle 클래스 추가
+                const groupHtml = `
+                    <div class="group-wrapper bg-white border rounded mb-2 shadow-sm">
+                        <div class="bg-slate-800 text-white px-2 py-1.5 flex justify-between items-center cursor-grab active:cursor-grabbing font-bold text-xs group-drag-handle" onclick="toggleGroup('${groupName}')">
+                            <div class="flex items-center gap-2 flex-1"><span class="w-3 cursor-pointer">${isCollapsed ? '+' : '-'}</span><input type="text" value="${groupName}" class="bg-transparent border-none outline-none font-bold text-white text-[10px] w-full focus:bg-slate-700 px-1 rounded transition" onclick="event.stopPropagation()" onchange="updateGroupName('${groupName}', this.value)"></div>
+                            <div class="flex items-center gap-2 text-[8px] font-mono text-indigo-200">
+                                <span>${rangeStr}</span>
+                                <button onclick="event.stopPropagation(); duplicateGroup('${groupName}')" class="hover:text-white transition-colors" title="그룹 복제">
+                                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M5 15V7a2 2 0 0 1 2-2h8"></path></svg>
+                                </button>
+                                <button onclick="event.stopPropagation(); openAddModal('${groupName}')" class="hover:text-white transition-colors" title="항목 추가">＋</button>
+                                <button onclick="event.stopPropagation(); deleteGroup('${groupName}')" class="hover:text-red-400 transition-colors" title="그룹 삭제">×</button>
+                            </div>
+                        </div>
+                        <div class="sortable-group-list p-1 space-y-1 ${isCollapsed ? 'hidden' : 'min-h-[20px]'}" data-group="${groupName}">
+                            ${groupItems.map((task, idx) => {
+                                const st = getStatusTheme(task.status);
+                                return `<div data-id="${task.id}" class="timeline-item bg-white border border-slate-200 rounded p-1 shadow-sm hover:shadow transition group relative flex items-center gap-1">
+                                    <div class="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-bold text-white shrink-0 ${st.bg} cursor-grab">${idx + 1}</div>
+                                    <input type="text" value="${task.title}" class="font-bold text-slate-800 text-[10px] bg-transparent border-none outline-none flex-1 truncate" onchange="updateTaskField('${task.id}', 'title', this.value)">
+                                    <span class="date-range text-[8px] text-slate-400 font-mono shrink-0">${task.startDate.getMonth()+1}/${task.startDate.getDate()}~${task.endDate.getMonth()+1}/${task.endDate.getDate()}</span>
+                                    <select class="text-[8px] font-bold px-0.5 py-0.5 rounded ${st.badgeBg} ${st.text} outline-none cursor-pointer appearance-none text-center" onchange="updateTaskField('${task.id}', 'status', this.value)">
+                                        <option value="pending" ${task.status === 'pending' ? 'selected' : ''}>대기</option>
+                                        <option value="progress" ${task.status === 'progress' ? 'selected' : ''}>진행</option>
+                                        <option value="delayed" ${task.status === 'delayed' ? 'selected' : ''}>지연</option>
+                                        <option value="completed" ${task.status === 'completed' ? 'selected' : ''}>완료</option>
+                                        <option value="others" ${task.status === 'others' ? 'selected' : ''}>기타</option>
+                                    </select>
+                                    <div class="flex items-center bg-slate-50 border rounded px-0.5 shrink-0"><input type="number" value="${task.duration}" class="w-5 text-[9px] text-center bg-transparent border-none outline-none font-bold" onchange="updateTaskField('${task.id}', 'duration', parseInt(this.value))"><span class="text-[8px] text-slate-400">d</span></div>
+                                    <div class="flex items-center gap-0.5 shrink-0 item-actions">
+                                        <button type="button" class="w-4 h-4 inline-flex items-center justify-center rounded text-slate-500 hover:text-blue-700 hover:bg-blue-50" title="복제" onclick="event.stopPropagation(); duplicateItem('${task.id}')">
+                                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M5 15V7a2 2 0 0 1 2-2h8"></path></svg>
+                                        </button>
+                                        <button type="button" class="w-4 h-4 inline-flex items-center justify-center rounded text-slate-500 hover:text-red-700 hover:bg-red-50" title="삭제" onclick="event.stopPropagation(); deleteTask('${task.id}')">
+                                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path><path d="M19 6l-1 13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>`;
+                groupsContainer.insertAdjacentHTML('beforeend', groupHtml);
+            });
+            
+            // 좌측 리스트 SortableJS (개별 아이템용)
+            if (typeof Sortable !== 'undefined') {
+                document.querySelectorAll('.sortable-group-list').forEach(el => { 
+                    const s = Sortable.create(el, { 
+                        group: 'tasks', animation: 150, 
+                        onEnd: () => rebuildDataFromDOM() 
+                    }); 
+                    sortableInstances.push(s);
+                });
+
+                // 좌측 리스트 SortableJS (그룹용 추가)
+                const groupSortable = Sortable.create(groupsContainer, {
+                    group: 'groups',
+                    handle: '.group-drag-handle', // 그룹 헤더를 잡고 드래그
+                    animation: 150,
+                    onEnd: () => rebuildDataFromDOM()
+                });
+                sortableInstances.push(groupSortable);
+            } else {
+                console.warn('Sortable is not loaded. Drag and drop is disabled.');
+            }
+
+            // '+ 새 그룹 추가' 버튼 렌더링
+            listEl.insertAdjacentHTML('beforeend', `<button id="addNewGroupBtn" onclick="addNewGroup()" class="w-full py-2 border border-dashed border-slate-300 rounded text-slate-500 text-[10px] font-bold hover:bg-indigo-50 hover:text-indigo-600 transition-all flex items-center justify-center gap-1">+ 새 그룹 추가</button>`);
+            
+            // 스크롤 영역 보장 (하단 스페이서 추가)
+            listEl.insertAdjacentHTML('beforeend', `<div class="h-24 w-full shrink-0"></div>`);
+        }
+
+        // 좌측 SortableJS 드롭 완료 후 처리
+        function rebuildDataFromDOM() {
+            const snapshots = {}; projectData.forEach(t => snapshots[t.id] = t.startDate ? new Date(t.startDate) : null);
+            const newData = [];
+            document.querySelectorAll('.group-wrapper').forEach(wrapper => {
+                const g = wrapper.querySelector('input[type="text"]').value;
+                wrapper.querySelectorAll('.timeline-item').forEach(item => {
+                    const t = projectData.find(d => d.id === item.dataset.id);
+                    if (t) { t.group = g; newData.push(t); }
+                });
+            });
+            projectData = newData;
+            compensateAndRecalculate('ALL', snapshots, { lockSnapshots: true });
+            render();
+        }
+
+        // 우측 패널 커스텀 드래그 & 드롭 헬퍼 함수
+        function getRowElementByTaskId(id) { return document.querySelector(`.gantt-row-wrapper[data-id="${id}"]`); }
+        function clearDropIndicators() {
+            document.querySelectorAll('.gantt-row-wrapper.drop-before, .gantt-row-wrapper.drop-after, .gantt-row-wrapper.drag-source')
+                .forEach(el => el.classList.remove('drop-before', 'drop-after', 'drag-source'));
+        }
+        function findDropTarget(clientY, draggedId) {
+            const rows = [...document.querySelectorAll('.gantt-row-wrapper')].filter(row => row.dataset.id !== draggedId);
+            if (!rows.length) return null;
+            let nearest = null;
+            rows.forEach(row => {
+                const rect = row.getBoundingClientRect();
+                const middle = rect.top + rect.height / 2;
+                const distance = clientY < rect.top ? rect.top - clientY : (clientY > rect.bottom ? clientY - rect.bottom : 0);
+                if (clientY >= rect.top && clientY <= rect.bottom) { nearest = { id: row.dataset.id, after: clientY > middle }; return; }
+                if (!nearest || distance < nearest.distance) { nearest = { id: row.dataset.id, after: clientY > middle, distance }; }
+            });
+            return nearest ? { id: nearest.id, after: nearest.after } : null;
+        }
+        function showDropIndicator(target, draggedId) {
+            clearDropIndicators();
+            const src = getRowElementByTaskId(draggedId); if (src) src.classList.add('drag-source');
+            if (!target) return;
+            const tgt = getRowElementByTaskId(target.id); if (!tgt) return;
+            tgt.classList.add(target.after ? 'drop-after' : 'drop-before');
+        }
+        function moveTaskInData(draggedId, target) {
+            if (!target || draggedId === target.id) return false;
+            const srcIdx = projectData.findIndex(t => t.id === draggedId);
+            if (srcIdx === -1) return false;
+            const [draggedTask] = projectData.splice(srcIdx, 1);
+            const tgtIdx = projectData.findIndex(t => t.id === target.id);
+            if (tgtIdx === -1) { projectData.splice(srcIdx, 0, draggedTask); return false; }
+            draggedTask.group = projectData[tgtIdx].group;
+            projectData.splice(target.after ? tgtIdx + 1 : tgtIdx, 0, draggedTask);
+            return true;
+        }
+
+        function renderGantt() {
+            const header = document.getElementById('ganttHeader'), rows = document.getElementById('ganttRowsContainer'), grid = document.getElementById('ganttGridLines');
+            if(!header || !rows || !grid) return;
+            header.innerHTML = ''; grid.innerHTML = ''; rows.innerHTML = '';
+            if (projectData.length === 0) return;
+            
+            const projectStartEl = document.getElementById('projectStartDate');
+            const pStart = parseLocalDate(projectStartEl && projectStartEl.value ? projectStartEl.value : new Date());
+            
+            // PC 날짜(오늘) 기준 1주일 전 일요일
+            const todayObj = new Date();
+            todayObj.setHours(0,0,0,0);
+            todayObj.setDate(todayObj.getDate() - 7 - todayObj.getDay());
+            
+            // PC 날짜 기준 최소 1주일 후
+            const todayEndObj = new Date();
+            todayEndObj.setHours(0,0,0,0);
+            todayEndObj.setDate(todayEndObj.getDate() + 7);
+            
+            const dataMinMs = Math.min(...projectData.map(t => t.startDate.getTime()));
+            const dataMaxMs = Math.max(...projectData.map(t => t.endDate.getTime()));
+            
+            const minMs = Math.min(dataMinMs, todayObj.getTime());
+            const maxMs = Math.max(dataMaxMs, todayEndObj.getTime());
+            let chartStart, chartEnd, segments = [];
+            
+            if (viewMode === 'weekly') {
+                chartStart = getStartOfWeek(minMs); chartEnd = getStartOfWeek(maxMs); chartEnd.setDate(chartEnd.getDate() + 14);
+                for(let c = new Date(chartStart); c < chartEnd; c.setDate(c.getDate() + 7)) segments.push(new Date(c));
+            } else {
+                chartStart = getStartOfMonth(minMs); chartEnd = getStartOfMonth(maxMs); chartEnd.setMonth(chartEnd.getMonth() + 2);
+                for(let c = new Date(chartStart); c < chartEnd; c.setMonth(c.getMonth() + 1)) segments.push(new Date(c));
+            }
+            
+            window.currentChartStartMs = chartStart.getTime();
+            currentTotalChartMs = chartEnd.getTime() - chartStart.getTime();
+
+            const ganttBody = document.getElementById('ganttBody');
+            const headerGutter = document.getElementById('ganttHeaderGutter');
+            const inner = document.getElementById('ganttInnerContainer');
+            const minColPx = viewMode === 'weekly' ? 44 : 90;
+            const availableWidth = ganttBody && ganttBody.clientWidth ? ganttBody.clientWidth : 1200;
+            const chartPxWidth = Math.max(availableWidth, 1200, segments.length * minColPx);
+            const colPct = segments.length > 0 ? (100 / segments.length) : 100;
+
+            header.style.width = `${chartPxWidth}px`;
+            if (inner) inner.style.width = `${chartPxWidth}px`;
+            if (headerGutter && ganttBody) {
+                const scrollbarW = Math.max(0, ganttBody.offsetWidth - ganttBody.clientWidth);
+                headerGutter.style.width = `${scrollbarW}px`;
+            }
+
+            segments.forEach(seg => {
+                header.insertAdjacentHTML('beforeend', `<div class="flex items-center justify-center border-r border-slate-300 box-border overflow-hidden whitespace-nowrap" style="width:${colPct}%; flex:none;"><span>${viewMode==='weekly'?`${seg.getMonth()+1}/${seg.getDate()}`:`${seg.getFullYear()}.${seg.getMonth()+1}`}</span></div>`);
+                grid.insertAdjacentHTML('beforeend', `<div class="border-r border-slate-200 box-border" style="width:${colPct}%; flex:none;"></div>`);
+            });
+
+            document.querySelectorAll('.group-wrapper').forEach(gEl => {
+                const top = gEl.offsetTop;
+                const hHeader = gEl.firstElementChild.offsetHeight;
+                const hGroup = gEl.offsetHeight;
+                grid.insertAdjacentHTML('beforeend', `
+                    <div class="absolute w-full bg-slate-200 bg-opacity-40 border-y border-slate-300 pointer-events-none" style="top:${top}px; height:${hHeader}px;"></div>
+                    <div class="absolute w-full border-b-2 border-slate-300 pointer-events-none" style="top:${top+hGroup-2}px;"></div>
+                `);
+            });
+
+            projectData.forEach(task => {
+                if (collapsedGroups.has(task.group)) return;
+                const leftItem = document.querySelector(`.timeline-item[data-id="${task.id}"]`);
+                if (!leftItem) return;
+
+                const top = leftItem.offsetTop; 
+                const height = leftItem.offsetHeight;
+                const st = getStatusTheme(task.status);
+                const left = ((task.startDate.getTime() - chartStart.getTime()) / currentTotalChartMs) * 100;
+                const width = ((task.endDate.getTime() - task.startDate.getTime() + 86400000) / currentTotalChartMs) * 100;
+
+                rows.insertAdjacentHTML('beforeend', `
+                    <div class="absolute w-full gantt-row-wrapper" style="top:${top}px; height:${height}px;" data-id="${task.id}">
+                        <div class="gantt-bar rounded h-[22px] ${st.bg} transform -translate-y-1/2 top-1/2 shadow-md" id="bar-${task.id}" style="left:${left}%; width:${Math.max(width, 0.5)}%;">
+                            <div class="move-handle" onpointerdown="startDragHandler(event, '${task.id}', 'resize-start')"></div>
+                            <div class="gantt-bar-body" onpointerdown="startDragHandler(event, '${task.id}', 'move')" onclick="handleBarClick(event, '${task.id}')" oncontextmenu="openCtx(event, '${task.id}')">
+                                <span class="truncate pointer-events-none w-full px-1 text-[10px] text-white font-bold text-center leading-none">${task.title}</span>
+                            </div>
+                            <div class="resize-handle" onpointerdown="startDragHandler(event, '${task.id}', 'resize-end')"></div>
+                        </div>
+                    </div>
+                `);
+            });
+
+            // Today Marker
+            const nowDate = new Date();
+            const now = nowDate.getTime();
+            if (now >= window.currentChartStartMs && now <= chartEnd.getTime()) {
+                const todayLeftPct = ((now - window.currentChartStartMs) / currentTotalChartMs) * 100;
+                const todayLabel = `오늘 (${nowDate.getMonth() + 1}/${nowDate.getDate()})`;
+                grid.insertAdjacentHTML('beforeend', `<div class="absolute top-0 bottom-0 z-30 pointer-events-none border-l-2 border-red-500 opacity-80" style="left:${todayLeftPct}%;"><div class="absolute top-1 -translate-x-1/2 bg-red-500 text-white text-[9px] font-bold px-1 rounded shadow whitespace-nowrap">${todayLabel}</div></div>`);
+            }
+            
+            // Anniversary Lines
+            for(let y=1; y<=5; y++) {
+                let av = new Date(pStart); av.setFullYear(av.getFullYear() + y);
+                if (av.getTime() >= window.currentChartStartMs && av.getTime() <= chartEnd.getTime()) {
+                    const left = ((av.getTime() - window.currentChartStartMs) / currentTotalChartMs) * 100;
+                    grid.insertAdjacentHTML('beforeend', `
+                        <div class="absolute top-0 bottom-0 border-l-2 border-purple-500 border-dashed opacity-50 z-20 pointer-events-none" style="left:${left}%;">
+                            <div class="absolute top-6 -translate-x-1/2 bg-purple-500 text-white text-[9px] font-bold px-1 rounded shadow">${y}주년</div>
+                        </div>`);
+                }
+            }
+
+            requestAnimationFrame(() => syncGanttHeight());
+            
+            // PC 날짜 기준 1주일 전 일요일 위치로 뷰포트 스크롤 이동
+            if (!window.initialScrollDoneGanttSimple) {
+                setTimeout(() => {
+                    const bodyEl = document.getElementById('ganttBody');
+                    const innerEl = document.getElementById('ganttInnerContainer');
+                    if (bodyEl && innerEl && currentTotalChartMs > 0) {
+                        const targetLeft = Math.max(0, ((todayObj.getTime() - window.currentChartStartMs) / currentTotalChartMs) * innerEl.scrollWidth);
+                        bodyEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+                    }
+                    window.initialScrollDoneGanttSimple = true;
+                }, 100);
+            }
+        }
+
+        function handleBarClick(event, id) {
+            if (Date.now() < dragSuppressClickUntil) {
+                event.preventDefault();
+                return;
+            }
+            highlightRow(id);
+        }
+
+        // --- 4,5,6,7,8,9 요구사항: Custom Drag & Drop & Resize Engine ---
+        function startDragHandler(e, id, type) {
+            if (e.button !== 0) return; 
+            e.stopPropagation(); e.preventDefault();
+            
+            isDragging = true;
+            const task = projectData.find(t => t.id === id);
+            if (!task) { isDragging = false; return; }
+            
+            const bar = document.getElementById(`bar-${id}`);
+            const sourceRow = getRowElementByTaskId(id);
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const originalOffset = task.offsetDays || 0;
+            const originalDuration = task.duration;
+            let currentDropTarget = null;
+            let hasMovedEnoughToSuppressClick = false;
+            
+            const ganttContainer = document.getElementById('ganttBody');
+            const chartWidth = document.getElementById('ganttHeader').scrollWidth;
+            const totalDays = getWorkingDaysDiff(new Date(window.currentChartStartMs), new Date(window.currentChartStartMs + currentTotalChartMs));
+            const pixelsPerDay = chartWidth / (totalDays || 1);
+            
+            const snapshots = {}; projectData.forEach(t => snapshots[t.id] = new Date(t.startDate));
+
+            if (bar) bar.classList.add('dragging');
+            if (sourceRow) sourceRow.classList.add('drag-source');
+
+            function onMove(me) {
+                const deltaX = me.clientX - startX;
+                const deltaY = me.clientY - startY;
+                const deltaDays = Math.round(deltaX / pixelsPerDay);
+                
+                if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) hasMovedEnoughToSuppressClick = true;
+
+                if (type === 'move') {
+                    task.offsetDays = originalOffset + deltaDays;
+                    currentDropTarget = Math.abs(deltaY) > 10 ? findDropTarget(me.clientY, id) : null;
+                    showDropIndicator(currentDropTarget, id);
+                } else if (type === 'resize-start') {
+                    const clampedDelta = Math.min(originalDuration - 1, deltaDays);
+                    task.offsetDays = originalOffset + clampedDelta;
+                    task.duration = Math.max(1, originalDuration - clampedDelta);
+                } else if (type === 'resize-end') {
+                    task.duration = Math.max(1, originalDuration + deltaDays);
+                }
+                
+                compensateAndRecalculate(id, snapshots);
+                
+                const left = ((task.startDate.getTime() - window.currentChartStartMs) / currentTotalChartMs) * 100;
+                const width = ((task.endDate.getTime() - task.startDate.getTime() + 86400000) / currentTotalChartMs) * 100;
+                bar.style.left = `${left}%`;
+                bar.style.width = `${Math.max(width, 0.5)}%`;
+            }
+
+            function onEnd() {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onEnd);
+                window.removeEventListener('pointercancel', onEnd);
+                
+                let reorderSnapshots = null;
+                if (type === 'move' && currentDropTarget) {
+                    reorderSnapshots = {};
+                    projectData.forEach(t => reorderSnapshots[t.id] = t.startDate ? new Date(t.startDate) : null);
+                    if (!moveTaskInData(id, currentDropTarget)) reorderSnapshots = null;
+                }
+                
+                clearDropIndicators();
+                if (bar) bar.classList.remove('dragging');
+                if (hasMovedEnoughToSuppressClick) dragSuppressClickUntil = Date.now() + 250;
+                isDragging = false;
+                
+                if (reorderSnapshots) {
+                    compensateAndRecalculate('ALL', reorderSnapshots, { lockSnapshots: true });
+                    render();
+                } else {
+                    recalculateAndRender();
+                }
+            }
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onEnd);
+            window.addEventListener('pointercancel', onEnd);
+        }
+
+        // --- Handlers ---
+        function toggleOption(opt) {
+            const el = document.getElementById(opt === 'autoLink' ? 'autoLinkToggle' : 'workingDayToggle');
+            if (el) {
+                el.checked = !el.checked;
+                recalculateAndRender();
+            }
+        }
+        function toggleGroup(n) { collapsedGroups.has(n) ? collapsedGroups.delete(n) : collapsedGroups.add(n); render(); }
+        function highlightRow(id) {
+            const el = document.querySelector(`.timeline-item[data-id="${id}"]`);
+            if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('highlight-active'); setTimeout(() => el.classList.remove('highlight-active'), 1000); }
+        }
+        
+        function openCtx(e, id) {
+            e.preventDefault(); currentContextId = id;
+            const m = document.getElementById('contextMenu');
+            if (m) {
+                m.style.display = 'block'; m.style.left = e.pageX + 'px'; m.style.top = e.pageY + 'px';
+                setTimeout(() => { m.classList.remove('opacity-0'); m.classList.add('opacity-100'); }, 10);
+            }
+        }
+        window.onclick = () => { const m = document.getElementById('contextMenu'); if(m) { m.classList.remove('opacity-100'); setTimeout(() => m.style.display = 'none', 150); } };
+        function changeStatus(s) { if(currentContextId) { const t = projectData.find(v => v.id === currentContextId); if(t) t.status = s; recalculateAndRender(); } }
+        
+        function showMessage(msg, type = 'info') {
+            const box = document.getElementById('messageBox');
+            if (box) {
+                box.textContent = msg;
+                box.className = `w-full p-2 text-xs text-center font-bold z-50 absolute top-16 left-0 right-0 max-w-sm mx-auto rounded shadow-lg transition-opacity ${type === 'error' ? 'bg-red-500 text-white' : 'bg-emerald-500 text-white'}`;
+                box.classList.remove('hidden');
+                setTimeout(() => { box.classList.add('hidden'); }, 3000);
+            }
+        }
+
+        function openAddModal(group = '') {
+            const modal = document.getElementById('addModal');
+            if(modal) {
+                modal.classList.add('flex'); modal.classList.remove('hidden');
+                const groups = [...new Set(projectData.map(i => i.group))];
+                const select = document.getElementById('newItemGroupSelect');
+                if(select) {
+                    select.innerHTML = groups.map(g => `<option value="${g}" ${g===group ? 'selected':''}>${g}</option>`).join('') + `<option value="NEW">+ 새 그룹</option>`;
+                }
+                toggleNewGroupInput();
+            }
+        }
+        function toggleNewGroupInput() { 
+            const s = document.getElementById('newItemGroupSelect');
+            const i = document.getElementById('newItemGroupInput');
+            if(s && i) i.classList.toggle('hidden', s.value !== 'NEW'); 
+        }
+        function closeAddModal() { const modal = document.getElementById('addModal'); if(modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } }
+        function saveNewItem() {
+            const titleInput = document.getElementById('newItemTitle');
+            const groupSelect = document.getElementById('newItemGroupSelect');
+            const groupInput = document.getElementById('newItemGroupInput');
+            const durInput = document.getElementById('newItemDuration');
+            if(!titleInput || !groupSelect || !groupInput || !durInput) return;
+            const title = titleInput.value.trim();
+            let group = groupSelect.value;
+            if (group === 'NEW') group = groupInput.value.trim();
+            if (!title || !group) return;
+            projectData.push({ id: 't'+Date.now(), group, title, duration: parseInt(durInput.value), offsetDays: 0, status: 'pending' });
+            closeAddModal(); recalculateAndRender();
+        }
+
+        // --- 그룹 통합(Merge) 로직 ---
+        function openMergeModal() {
+            const modal = document.getElementById('mergeModal');
+            if(modal) {
+                modal.classList.add('flex'); modal.classList.remove('hidden');
+                const groups = [...new Set(projectData.map(i => i.group))];
+                const targetSelect = document.getElementById('mergeTargetGroup');
+                const sourceSelect = document.getElementById('mergeSourceGroup');
+                
+                const options = groups.map(g => `<option value="${g}">${g}</option>`).join('');
+                targetSelect.innerHTML = options;
+                sourceSelect.innerHTML = options;
+                
+                if(groups.length > 1) {
+                    sourceSelect.selectedIndex = 1;
+                }
+                
+                const newNameInput = document.getElementById('mergeNewGroupName');
+                if(newNameInput) newNameInput.value = '';
+            }
+        }
+
+        function closeMergeModal() { 
+            const modal = document.getElementById('mergeModal'); 
+            if(modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } 
+        }
+
+        function executeMerge() {
+            const targetGroup = document.getElementById('mergeTargetGroup').value;
+            const sourceGroup = document.getElementById('mergeSourceGroup').value;
+            let newGroupNameInput = document.getElementById('mergeNewGroupName');
+            let newGroupName = newGroupNameInput ? newGroupNameInput.value.trim() : '';
+            
+            if(!targetGroup || !sourceGroup) return;
+            
+            if(targetGroup === sourceGroup) {
+                showMessage('서로 다른 두 그룹을 선택해야 합니다.', 'error');
+                return;
+            }
+            
+            if (!newGroupName) {
+                newGroupName = targetGroup + ' + ' + sourceGroup;
+            }
+            
+            // 기존 그룹의 아이템들을 원본 순서대로 추출 (기준 그룹 -> 합쳐질 그룹)
+            const targetItems = projectData.filter(item => item.group === targetGroup);
+            const sourceItems = projectData.filter(item => item.group === sourceGroup);
+            const itemsToMerge = [...targetItems, ...sourceItems];
+            
+            if (itemsToMerge.length === 0) return;
+
+            // 기존 항목들의 날짜 위치 보존을 위한 스냅샷 생성
+            const snapshots = {};
+            projectData.forEach(t => {
+                if (t.startDate) snapshots[t.id] = new Date(t.startDate);
+            });
+
+            // 강제로 시간순으로 정렬하던 로직 제거, 기존 그룹에 배치되었던 순서를 그대로 유지
+            const newItems = itemsToMerge.map((item, index) => {
+                const newId = 'item_' + Date.now() + '_' + index;
+                // 복제된 새 아이템도 원본 아이템의 절대 날짜를 정확히 기억하도록 설정
+                if (item.startDate) snapshots[newId] = new Date(item.startDate);
+                
+                return {
+                    ...item,
+                    id: newId,
+                    group: newGroupName
+                };
+            });
+
+            // 기존 projectData에 새로운 아이템들을 추가 (기존 그룹 유지)
+            projectData.push(...newItems);
+            
+            closeMergeModal();
+            // 단순 재렌더링이 아닌, 스냅샷(절대 날짜)을 기준으로 offsetDays를 역산하여 완벽 고정
+            compensateAndRecalculate('ALL', snapshots, { lockSnapshots: true });
+            render();
+            
+            showMessage(`'${newGroupName}' 그룹이 성공적으로 생성되었습니다.`, 'success');
+        }
+
+        // JS, JSON 저장 및 내보내기 로직 기능 개선 (기준일자 포함)
+        function exportData(type) {
+            const clean = projectData.map(({startDate, endDate, ...rest}) => rest);
+            
+            // 기준일을 함께 저장하는 객체 구조로 변경
+            const exportObj = {
+                projectStartDate: document.getElementById('projectStartDate').value,
+                tasks: clean
+            };
+            
+            const content = type === 'js' 
+                ? `window.default_gantt_simple = ${JSON.stringify(exportObj, null, 2)};` 
+                : JSON.stringify(exportObj, null, 2);
+                
+            const blob = new Blob([content], { type: 'text/plain' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); 
+            a.download = type === 'js' ? 'default_gantt_simple.js' : 'gantt_simple.json'; 
+            a.click();
+        }
+
+        async function handleFileUpload(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const text = await file.text();
+            try {
+                let parsedData;
+                
+                // JS 파일과 JSON 파일 모두 유연하게 처리
+                if (file.name.endsWith('.js')) {
+                    const firstIdxObj = text.indexOf('{');
+                    const firstIdxArr = text.indexOf('[');
+                    let startIdx = firstIdxObj === -1 ? firstIdxArr : (firstIdxArr === -1 ? firstIdxObj : Math.min(firstIdxObj, firstIdxArr));
+                    const endIdx = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
+                    parsedData = JSON.parse(text.substring(startIdx, endIdx + 1));
+                } else {
+                    parsedData = JSON.parse(text);
+                }
+                
+                // 하위 호환성 및 신규 포맷(기준일자 포함) 통합 처리
+                if (Array.isArray(parsedData)) {
+                    projectData = parsedData;
+                } else if (parsedData && parsedData.tasks) {
+                    projectData = parsedData.tasks;
+                    if (parsedData.projectStartDate) {
+                        const startDateEl = document.getElementById('projectStartDate');
+                        if (startDateEl) startDateEl.value = parsedData.projectStartDate;
+                                    }
+                }
+                window.initialScrollDoneGanttSimple = false;
+                recalculateAndRender();
+            } catch (err) {
+                showMessage('파일 파싱 오류: ' + err.message, 'error');
+            }
+            
+            // 동일한 파일을 다시 선택할 수 있도록 초기화
+            e.target.value = '';
+        }
+
+        function showCustomDialog({ title, message, showInput = false, defaultValue = '', placeholder = '', confirmText = '확인', isDanger = false }) {
+            return new Promise((resolve) => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:9999999;background:rgba(15,23,42,0.5);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                const box = document.createElement('div');
+                box.style.cssText = 'background:#fff;border-radius:14px;width:100%;max-width:380px;padding:20px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);border:1px solid #e2e8f0;';
+                const safeTitle = String(title || '').replace(/</g, '&lt;');
+                const safeMsg = String(message || '').replace(/</g, '&lt;');
+                box.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:0;">${safeTitle}</h3>
+                        <button type="button" data-action="close" style="background:none;border:none;font-size:18px;line-height:1;color:#94a3b8;cursor:pointer;padding:2px 6px;">&times;</button>
+                    </div>
+                    ${safeMsg ? `<p style="font-size:13px;color:#475569;margin:0 0 14px 0;white-space:pre-line;">${safeMsg}</p>` : ''}
+                    ${showInput ? `<input type="text" data-role="input" style="width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;outline:none;margin-bottom:14px;" />` : ''}
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" data-action="cancel" style="padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:12px;font-weight:600;cursor:pointer;">취소</button>
+                        <button type="button" data-action="ok" style="padding:7px 14px;border-radius:8px;border:none;background:${isDanger ? '#ef4444' : '#3b82f6'};color:#fff;font-size:12px;font-weight:600;cursor:pointer;">${confirmText}</button>
+                    </div>
+                `;
+                overlay.appendChild(box);
+                document.body.appendChild(overlay);
+                const input = box.querySelector('[data-role="input"]');
+                if (input) {
+                    input.value = defaultValue;
+                    input.placeholder = placeholder;
+                    setTimeout(() => { input.focus(); input.select(); }, 20);
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') finish(input.value);
+                        if (e.key === 'Escape') finish(null);
+                    });
+                }
+                const finish = (val) => {
+                    overlay.remove();
+                    resolve(val);
+                };
+                box.querySelector('[data-action="close"]').onclick = () => finish(showInput ? null : false);
+                box.querySelector('[data-action="cancel"]').onclick = () => finish(showInput ? null : false);
+                box.querySelector('[data-action="ok"]').onclick = () => finish(showInput ? (input ? input.value : '') : true);
+                overlay.onclick = (e) => { if (e.target === overlay) finish(showInput ? null : false); };
+            });
+        }
+        
+        function setViewMode(m) { 
+            if (viewMode === m) return;
+            viewMode = m; 
+            window.initialScrollDoneGanttSimple = false;
+            const wBtn = document.getElementById('btnWeekly');
+            const mBtn = document.getElementById('btnMonthly');
+            if(wBtn && mBtn) {
+                wBtn.className = m==='weekly' ? 'px-2 py-0.5 text-[10px] font-bold rounded bg-white shadow-sm text-blue-600' : 'px-2 py-0.5 text-[10px] font-bold rounded text-slate-500'; 
+                mBtn.className = m==='monthly' ? 'px-2 py-0.5 text-[10px] font-bold rounded bg-white shadow-sm text-blue-600' : 'px-2 py-0.5 text-[10px] font-bold rounded text-slate-500'; 
+            }
+            renderGantt(); 
+        }
+        function updateGroupName(old, n) { n = n.trim(); if(n && old!==n) { projectData.forEach(t => { if(t.group === old) t.group = n; }); recalculateAndRender(); } }
+        function updateTaskField(id, k, v) { const s = {}; projectData.forEach(t => s[t.id] = new Date(t.startDate)); const t = projectData.find(d => d.id === id); if(t) { t[k] = v; compensateAndRecalculate(id, s); render(); } }
+        async function deleteGroup(n) {
+            const ok = await showCustomDialog({ title: '그룹 삭제', message: `'${n}' 그룹과 포함된 모든 작업을 삭제하시겠습니까?`, confirmText: '삭제', isDanger: true });
+            if (ok) { projectData = projectData.filter(i => i.group !== n); recalculateAndRender(); }
+        }
+        function deleteTask(id) { projectData = projectData.filter(i => i.id !== id); recalculateAndRender(); }
+        function duplicateItem(id) {
+            const idx = projectData.findIndex(t => t.id === id);
+            if (idx > -1) {
+                const timelineList = document.getElementById('timelineList');
+                const wasNearBottom = timelineList ? (timelineList.scrollHeight - timelineList.clientHeight - timelineList.scrollTop) <= 12 : false;
+                const newId = 'item_' + Date.now();
+                projectData.splice(idx + 1, 0, { ...projectData[idx], id: newId, title: projectData[idx].title + '(Copy)' });
+                pendingViewportAction = wasNearBottom ? { type: 'bottom' } : { type: 'task', id: newId };
+                recalculateAndRender();
+            }
+        }
+        
+        function duplicateGroup(groupName) {
+            const itemsToCopy = projectData.filter(item => item.group === groupName);
+            if (itemsToCopy.length === 0) return;
+            
+            const newGroupName = groupName + ' (Copy)';
+            
+            const newItems = itemsToCopy.map((item, index) => {
+                return {
+                    ...item,
+                    id: 'item_' + Date.now() + '_' + index,
+                    group: newGroupName
+                };
+            });
+
+            let lastIndex = -1;
+            for (let i = projectData.length - 1; i >= 0; i--) {
+                if (projectData[i].group === groupName) {
+                    lastIndex = i;
+                    break;
+                }
+            }
+            
+            if (lastIndex !== -1) {
+                projectData.splice(lastIndex + 1, 0, ...newItems);
+            } else {
+                projectData.push(...newItems);
+            }
+            
+            recalculateAndRender();
+        }
+
+        window.addNewGroup = async function() { 
+            const name = await showCustomDialog({ title: '새 그룹 추가', message: '추가할 그룹 이름을 입력하세요.', showInput: true, placeholder: '예: 1단계 설계', confirmText: '추가' }); 
+            if(name && name.trim()) { 
+                const newId = 'item_'+Date.now();
+                projectData.push({ id: newId, group: name.trim(), title: '새 작업', duration: 5, offsetDays: 0, status: 'pending' }); 
+                pendingViewportAction = { type: 'bottom' };
+                recalculateAndRender(); 
+                showMessage(`'${name.trim()}' 그룹이 추가되었습니다.`, 'success');
+            } 
+        };
+
+        window.handleSaveToServer = async () => {
+            saveToLocal();
+            const dataObj = {
+                projectStartDate: document.getElementById('projectStartDate') ? document.getElementById('projectStartDate').value : '',
+                tasks: projectData
+            };
+            const dataStr = JSON.stringify(dataObj);
+            try {
+                const res = await fetch('/api/save-gantt-simple', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: dataStr
+                });
+                if (!res.ok) throw new Error('서버 오류');
+                try { localStorage.setItem('gantt_simple_hash', dataStr); } catch (e) {}
+                showMessage('✅ 서버에 저장되었습니다.', 'success');
+            } catch (err) {
+                console.error('서버 저장 실패:', err);
+                exportData('json');
+                showMessage('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', 'error');
+            }
+        };
+
+        window.onload = async () => {
+            const startDateEl = document.getElementById('projectStartDate');
+            if (startDateEl) startDateEl.value = formatInputDate(new Date());
+            const resizeObserver = new ResizeObserver(() => { syncGanttHeight(); });
+            const timelineContent = document.getElementById('timelineContent');
+            if(timelineContent) resizeObserver.observe(timelineContent);
+            
+            let localData = null;
+            let loadedHash = null;
+            try {
+                const saved = localStorage.getItem('gantt_simple_default');
+                if (saved) localData = JSON.parse(saved);
+                loadedHash = localStorage.getItem('gantt_simple_hash');
+            } catch (e) {}
+            
+            const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + 'default_gantt_simple.json';
+            
+            const loadDataFinal = async () => {
+                try {
+                    const res = await fetch(jsonUrl + '?_t=' + Date.now(), { cache: 'no-store' });
+                    if (res.status === 404) {
+                        try {
+                            localStorage.removeItem('gantt_simple_default');
+                            localStorage.removeItem('gantt_simple_hash');
+                        } catch (e) {}
+                        // Use default dummy data
+                    } else if (!res.ok) {
+                        throw new Error('서버 오류');
+                    } else {
+                        const fileData = await res.json();
+                        if (fileData) {
+                            const fileHash = JSON.stringify(fileData);
+                            let applyData = fileData;
+                            if (!localData || loadedHash !== fileHash) {
+                                try {
+                                    localStorage.setItem('gantt_simple_hash', fileHash);
+                                    localStorage.setItem('gantt_simple_default', fileHash);
+                                } catch (e) {}
+                            } else {
+                                applyData = localData;
+                            }
+
+                            if (Array.isArray(applyData)) {
+                                projectData = applyData;
+                            } else if (applyData.tasks) {
+                                projectData = applyData.tasks;
+                                if (applyData.projectStartDate && startDateEl) {
+                                    startDateEl.value = applyData.projectStartDate;
+                                }
+                            }
+                        }
+                    }
+                } catch (err) {
+                    if (localData) {
+                        if (Array.isArray(localData)) projectData = localData;
+                        else if (localData.tasks) {
+                            projectData = localData.tasks;
+                            if (localData.projectStartDate && startDateEl) startDateEl.value = localData.projectStartDate;
+                        }
+                    }
+                }
+            };
+            
+            await loadDataFinal();
+            
+            // 마우스 드래그로 우측 간트 뷰(#ganttBody) 좌우 스크롤 이동 (과거/미래 일정 탐색)
+            const ganttBody = document.getElementById('ganttBody');
+            const ganttHeaderWrapper = document.getElementById('ganttHeaderWrapper');
+            if (ganttBody) {
+                let isDraggingScroll = false;
+                let panStartX = 0;
+                let initialScrollLeft = 0;
+                let prevUserSelect = '';
+
+                const beginPan = (e) => {
+                    if (e.button !== 0) return;
+                    // 간트 바 및 입력 컨트롤 클릭 시에는 차트 패닝 대신 기본 동작 우선
+                    if (e.target.closest('.gantt-bar, button, input, select, textarea, a')) return;
+                    if (isDragging) return;
+
+                    isDraggingScroll = true;
+                    panStartX = e.clientX;
+                    initialScrollLeft = ganttBody.scrollLeft;
+                    prevUserSelect = document.body.style.userSelect;
+                    document.body.style.userSelect = 'none';
+                    ganttBody.style.scrollBehavior = 'auto';
+                    ganttBody.style.cursor = 'grabbing';
+                    if (ganttHeaderWrapper) ganttHeaderWrapper.style.cursor = 'grabbing';
+                    e.preventDefault();
+                };
+
+                const endPan = () => {
+                    if (!isDraggingScroll) return;
+                    isDraggingScroll = false;
+                    document.body.style.userSelect = prevUserSelect;
+                    ganttBody.style.scrollBehavior = '';
+                    ganttBody.style.cursor = 'grab';
+                    if (ganttHeaderWrapper) ganttHeaderWrapper.style.cursor = 'grab';
+                };
+
+                ganttBody.addEventListener('mousedown', beginPan);
+                if (ganttHeaderWrapper) {
+                    ganttHeaderWrapper.addEventListener('mousedown', beginPan);
+                    ganttHeaderWrapper.addEventListener('wheel', (e) => {
+                        if (Math.abs(e.deltaX) > 0 || e.shiftKey) {
+                            e.preventDefault();
+                            ganttBody.scrollLeft += Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
+                            syncHeaderScroll(ganttBody);
+                        }
+                    }, { passive: false });
+                }
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDraggingScroll) return;
+                    const zoomScale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+                    const deltaX = (e.clientX - panStartX) / zoomScale;
+                    ganttBody.scrollLeft = initialScrollLeft - deltaX;
+                    syncHeaderScroll(ganttBody);
+                });
+
+                window.addEventListener('mouseup', endPan);
+                window.addEventListener('blur', endPan);
+            }
+            
+            recalculateAndRender();
+        };
+    </script>
+    <style>
+        .status-pending { background: #3b82f6 !important; }
+        .status-progress { background: #10b981 !important; }
+        .status-delayed { background: #ef4444 !important; }
+        .status-completed { background: #64748b !important; }
+        .status-others { background: #a855f7 !important; }
+    </style>
+</body>
+</html>

@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>W-Calendar</title>
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
+        body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f7fa; color: #333; padding: 15px; display: flex; justify-content: center; }
+        .calendar-container { background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 1600px; height: 100%; padding: 15px 20px; box-sizing: border-box; display: flex; flex-direction: column; }
+        .header { display: flex; align-items: center; margin-bottom: 15px; gap: 10px; }
+        /* month-title-wrap: 중앙 고정, 칩 영역 포함 */
+        .month-title-wrap { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; overflow: hidden; }
+        .header h2 { margin: 0; font-size: 24px; color: #2c3e50; white-space: nowrap; cursor: pointer; user-select: none; transition: color 0.15s; }
+        .header h2:hover { color: #2563eb; }
+        /* 월별 메모 칩 영역 */
+        #monthNoteArea { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden; max-width: 420px; }
+        .month-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 12px; font-size: 11px; font-weight: 700; color: #333; cursor: pointer; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0,0,0,0.18); transition: filter 0.15s, transform 0.1s; border: 1px solid rgba(0,0,0,0.1); }
+        .month-chip:hover { filter: brightness(0.92); transform: scale(1.04); }
+        .month-chip .chip-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(0,0,0,0.25); flex-shrink: 0; }
+        .month-chip .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* 월 메모 추가 버튼 */
+        .month-add-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed #94a3b8; background: transparent; color: #94a3b8; font-size: 16px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; padding: 0; }
+        .month-add-btn:hover { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+        #saveIcon { cursor: pointer; transition: all 0.2s; user-select: none; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; cursor: pointer; outline: none; }
+        button.nav-btn { background-color: #f8f9fa; color: #333; border: 1px solid #ddd; }
+        button.nav-btn:hover { background-color: #e9ecef; }
+        .view-toggle { display: flex; background: #e9ecef; border-radius: 8px; padding: 3px; gap: 2px; }
+        .view-btn { padding: 5px 14px; border-radius: 6px; border: none; background: transparent; font-size: 13px; font-weight: 600; color: #666; cursor: pointer; transition: all 0.18s; }
+        .view-btn.active { background: white; color: #2563eb; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+        /* Monthly */
+        .grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; border-top: 1px solid #ddd; border-left: 1px solid #ddd; min-height: 0; }
+        .day-name { text-align: center; font-weight: 600; padding: 8px 0; background-color: #f8f9fa; color: #495057; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+        .day { padding: 4px; background-color: #fff; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; position: relative; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
+        .day::-webkit-scrollbar { width: 5px; }
+        .day::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 3px; }
+        .day:hover { background-color: #fdfdfd; }
+        .day.other-month { background-color: #fafafa; color: #adb5bd; }
+        .day.today { font-weight: bold; color: #d32f2f; box-shadow: inset 0 0 0 3px #d32f2f; z-index: 10; }
+        .day-top-bar { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .day .date-num { font-weight: 600; font-size: 14px; padding: 2px 4px; }
+        /* Sticky bar (monthly) - height 2x = 44px */
+        .sticky-bar { z-index: 20; height: 44px; line-height: 1.3; font-size: 12px; color: #333; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.1); align-self: start; text-align: center; display: flex; align-items: center; justify-content: center; padding: 2px 4px; box-sizing: border-box; }
+        .sticky-bar:hover { filter: brightness(0.95); }
+        /* Weekly */
+        .week-grid { flex: 1; display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 0; border-top: 1px solid #ddd; border-left: 1px solid #ddd; min-height: 0; overflow: hidden; }
+        .week-header-cell { text-align: center; font-weight: 700; font-size: 13px; padding: 10px 4px; background-color: #f8f9fa; color: #495057; border-right: 1px solid #ddd; border-bottom: 2px solid #bbb; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .week-header-cell.today-col { background: #fff3f3; color: #d32f2f; }
+        .wday-name { font-size: 11px; color: #888; font-weight: 600; }
+        .wdate-num { font-size: 20px; font-weight: 800; }
+        .week-header-cell.today-col .wdate-num { background: #d32f2f; color: white; border-radius: 50%; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
+        .week-corner { border-right: 1px solid #ddd; border-bottom: 2px solid #bbb; background: #f8f9fa; }
+        .week-day-col { border-right: 1px solid #ddd; border-bottom: 1px solid #eee; padding: 6px 4px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 0; background: white; }
+        .week-day-col:hover { background: #fdfdfd; }
+        .week-day-col.today-col { background: #fff8f8; }
+        .week-day-col::-webkit-scrollbar { width: 4px; }
+        .week-day-col::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 3px; }
+        /* Sticky card (weekly) - full text visible */
+        .sticky-card { border-radius: 5px; padding: 6px 8px; font-size: 12px; font-weight: 600; color: #333; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.15); line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 44px; transition: filter 0.15s; border-left: 4px solid rgba(0,0,0,0.2); }
+        .sticky-card:hover { filter: brightness(0.95); }
+        .mini-icon-wrap { display: flex; gap: 2px; align-items: center; }
+        .mini-icon { width: 12px; height: 12px; border: 1px solid rgba(0,0,0,0.2); border-radius: 2px; cursor: pointer; }
+        /* Modal (날짜 sticky) */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 1000; display: none; }
+        .sticky-note { background: #fff9c4; width: 340px; padding: 15px; border-radius: 2px; box-shadow: 2px 4px 12px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 10px; position: absolute; top: 50%; left: 50%; margin-top: -200px; margin-left: -170px; }
+        .sticky-note::before { content: ""; position: absolute; top: -12px; left: 50%; transform: translateX(-50%) rotate(-2deg); width: 100px; height: 25px; background: rgba(255,255,255,0.5); z-index: 2; }
+        .sticky-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #5d4037; font-size: 15px; z-index: 3; cursor: grab; }
+        .sticky-header:active { cursor: grabbing; }
+        .sticky-header button { background: none; border: none; font-size: 24px; cursor: pointer; color: #5d4037; padding: 0; line-height: 1; outline: none; }
+        .sticky-header button:hover { color: #d32f2f; }
+        #memoTextarea { width: 100%; height: 240px; border: none; background: transparent; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; font-size: 14px; color: #333; outline: none; box-sizing: border-box; line-height: 1.6; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+    #memoTextarea:empty:before { content: attr(data-placeholder); color: rgba(51, 51, 51, 0.5); pointer-events: none; }
+        .sticky-footer { display: flex; justify-content: space-between; margin-top: 5px; }
+        .sticky-footer button { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; transition: opacity 0.2s; }
+        .sticky-footer button:hover { opacity: 0.8; }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-danger { background: #f44336; color: white; }
+        /* 월간 메모 Sticky Note 모달 */
+        .month-sticky-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.35); z-index: 1100; display: none; }
+        .month-sticky-note { width: 340px; padding: 15px; border-radius: 2px; box-shadow: 3px 5px 16px rgba(0,0,0,0.35); display: flex; flex-direction: column; gap: 10px; position: absolute; top: 50%; left: 50%; margin-top: -260px; margin-left: -170px; }
+        .month-sticky-note::before { content: ""; position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-1.5deg); width: 110px; height: 26px; background: rgba(255,255,255,0.55); box-shadow: 0 1px 3px rgba(0,0,0,0.12); z-index: 2; border-radius: 2px; }
+        .msn-header { display: flex; justify-content: space-between; align-items: center; z-index: 3; cursor: grab; }
+        .msn-header:active { cursor: grabbing; }
+        .msn-title { font-weight: 800; font-size: 13px; color: #5d4037; letter-spacing: 0.2px; }
+        .msn-header-right { display: flex; align-items: center; gap: 6px; }
+        .msn-color-pick { width: 24px; height: 24px; padding: 0; border: 2px solid rgba(0,0,0,0.15); cursor: pointer; border-radius: 4px; }
+        .msn-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #5d4037; padding: 0; line-height: 1; outline: none; }
+        .msn-close:hover { color: #d32f2f; }
+        #monthStickyTextarea { width: 100%; height: 440px; border: none; background: transparent; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; font-size: 14px; color: #2d1a0e; outline: none; box-sizing: border-box; line-height: 1.65; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+        #monthStickyTextarea:empty:before { content: attr(data-placeholder); color: rgba(45, 26, 14, 0.5); pointer-events: none; }
+        .msn-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+        .msn-footer button { padding: 7px 16px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 700; transition: opacity 0.18s, transform 0.1s; }
+        .msn-footer button:hover { opacity: 0.82; transform: scale(0.97); }
+        .msn-save { background: #4CAF50; color: white; }
+        .msn-delete { background: #f44336; color: white; }
+        #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #323232; color: white; padding: 10px 22px; border-radius: 24px; font-size: 13px; font-weight: 600; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+        #toast.show { opacity: 1; }
+        .hdr-icon-btn { background: none; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px; cursor: pointer; color: #475569; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; transition: all 0.15s; }
+        .hdr-icon-btn:hover { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
+    </style>
+</head>
+<body>
+<div class="calendar-container">
+    <div class="header">
+        <div class="controls" style="flex:1;">
+            <button class="nav-btn" id="prevBtn">&lt; 이전</button>
+            <button class="nav-btn" id="nextBtn">다음 &gt;</button>
+            <button class="nav-btn" id="todayBtn">오늘</button>
+        </div>
+        <div class="month-title-wrap">
+            <svg id="saveIcon" style="width:32px;height:32px;transition:all 0.15s;outline:none;flex-shrink:0;" title="서버에 저장 (default_wcalender.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="10" width="32" height="32" rx="4"/>
+                <line x1="16" y1="4" x2="16" y2="14"/>
+                <line x1="32" y1="4" x2="32" y2="14"/>
+                <line x1="8" y1="20" x2="40" y2="20"/>
+                <rect x="14" y="26" width="6" height="6" fill="currentColor" stroke="none"/>
+                <rect x="28" y="26" width="6" height="6" fill="currentColor" stroke="none"/>
+            </svg>
+            <h2 id="titleLabel" title="클릭하여 이달 메모 추가">Year Month</h2>
+            <!-- 월별 메모 칩 + 추가 버튼 -->
+            <div id="monthNoteArea"></div>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px;">
+            <input type="file" id="importWCalInput" accept=".json" style="display:none;">
+            <button type="button" id="importWCalBtn" class="hdr-icon-btn" title="JSON 불러오기">📂 불러오기</button>
+            <button type="button" id="exportWCalBtn" class="hdr-icon-btn" title="JSON 저장">💾 저장</button>
+            <div class="view-toggle">
+                <button class="view-btn active" id="btnWeekly" onclick="setViewMode('weekly')">주간</button>
+                <button class="view-btn" id="btnMonthly" onclick="setViewMode('monthly')">월간</button>
+            </div>
+            <svg id="toggleStickyIcon" style="width:32px;height:32px;cursor:pointer;transition:all 0.15s;stroke:currentColor;opacity:1;" title="메모 표시 켜기/끄기" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+        </div>
+    </div>
+    <div id="mainGrid" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+</div>
+
+<div id="memoModal" class="modal-overlay" style="display:none;">
+    <div class="sticky-note" id="stickyNoteEl">
+        <div class="sticky-header" id="stickyHeader">
+            <span id="memoDateTitle">메모</span>
+            <button id="closeMemoBtn" title="닫기">&times;</button>
+        </div>
+        <div style="display:flex;gap:10px;font-size:12px;color:#555;">
+            <input type="date" id="memoStartDate" style="flex:1;padding:2px;border:1px solid #ccc;border-radius:3px;outline:none;">
+            <span style="align-self:center;">~</span>
+            <input type="date" id="memoEndDate" style="flex:1;padding:2px;border:1px solid #ccc;border-radius:3px;outline:none;">
+            <input type="color" id="memoColor" value="#ffeb3b" style="width:30px;height:24px;padding:0;border:none;cursor:pointer;" title="메모 색상">
+        </div>
+        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요..."></div>
+        <div class="sticky-footer">
+            <button id="deleteMemoBtn" class="btn-danger">삭제</button>
+            <button id="saveMemoBtn" class="btn-primary">저장</button>
+        </div>
+    </div>
+</div>
+
+<!-- 월별 메모 Sticky Note 입력 모달 -->
+<div id="monthStickyOverlay" class="month-sticky-overlay" style="display:none;">
+    <div class="month-sticky-note" id="monthStickyNote">
+        <div class="msn-header" id="msnHeader">
+            <span class="msn-title" id="msnTitle">이달 메모</span>
+            <div class="msn-header-right">
+                <input type="color" class="msn-color-pick" id="msnColor" value="#fde68a" title="메모 색상">
+                <button class="msn-close" id="msnCloseBtn" title="닫기">&times;</button>
+            </div>
+        </div>
+        <div id="monthStickyTextarea" contenteditable="true" data-placeholder="이달 메모를 자유롭게 작성하세요...&#10;(Shift+Enter 줄바꿈, 활성 샆이 저장)"></div>
+        <div class="msn-footer">
+            <button class="msn-delete" id="msnDeleteBtn" style="display:none;">&#128465; 삭제</button>
+            <button class="msn-save" id="msnSaveBtn" style="margin-left:auto;">✔ 저장</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+var state = {
+    viewMode: 'weekly',
+    currentDate: new Date(),
+    memos: [],
+    monthMemos: {},   // { "YYYY-MM": [{id, text, color}, ...] }
+    showStickies: true,
+    MAX_PER_DAY: 2,
+    MAX_PER_MONTH: 5
+};
+var currentMemoId = null;
+var currentMonthKey = null;   // 월별 모달 용 "YYYY-MM"
+var isDraggingModal = false;
+var modalStartX=0, modalStartY=0, modalStartLeft=0, modalStartTop=0;
+var daysOfWeek = ['일','월','화','수','목','금','토'];
+
+var DOM = {
+    mainGrid: document.getElementById('mainGrid'),
+    titleLabel: document.getElementById('titleLabel'),
+    prevBtn: document.getElementById('prevBtn'),
+    nextBtn: document.getElementById('nextBtn'),
+    todayBtn: document.getElementById('todayBtn'),
+    saveIcon: document.getElementById('saveIcon'),
+    toggleStickyIcon: document.getElementById('toggleStickyIcon'),
+    memoModal: document.getElementById('memoModal'),
+    stickyNoteEl: document.getElementById('stickyNoteEl'),
+    stickyHeader: document.getElementById('stickyHeader'),
+    memoDateTitle: document.getElementById('memoDateTitle'),
+    memoTextarea: document.getElementById('memoTextarea'),
+    memoStartDate: document.getElementById('memoStartDate'),
+    memoEndDate: document.getElementById('memoEndDate'),
+    memoColor: document.getElementById('memoColor'),
+    closeMemoBtn: document.getElementById('closeMemoBtn'),
+    saveMemoBtn: document.getElementById('saveMemoBtn'),
+    deleteMemoBtn: document.getElementById('deleteMemoBtn'),
+    toast: document.getElementById('toast'),
+    btnWeekly: document.getElementById('btnWeekly'),
+    btnMonthly: document.getElementById('btnMonthly'),
+    monthNoteArea: document.getElementById('monthNoteArea'),
+    /* Sticky Note 입력 모달 */
+    monthStickyOverlay: document.getElementById('monthStickyOverlay'),
+    monthStickyNote: document.getElementById('monthStickyNote'),
+    msnHeader: document.getElementById('msnHeader'),
+    msnTitle: document.getElementById('msnTitle'),
+    msnColor: document.getElementById('msnColor'),
+    msnCloseBtn: document.getElementById('msnCloseBtn'),
+    monthStickyTextarea: document.getElementById('monthStickyTextarea'),
+    msnSaveBtn: document.getElementById('msnSaveBtn'),
+    msnDeleteBtn: document.getElementById('msnDeleteBtn')
+};
+
+/* ===== Text Formatting Helpers ===== */
+function stripHtml(html) { if(!html) return ''; return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim(); }
+function formatHtmlLine(html) { if(!html) return ''; return html.replace(/<br\s*\/?>/gi, ' ').replace(/<div[^>]*>/gi, ' ').replace(/<\/div>/gi, ' ').replace(/&nbsp;/g, ' ').trim(); }
+
+function toDateStr(d) {
+    var y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), dd=String(d.getDate()).padStart(2,'0');
+    return y+'-'+m+'-'+dd;
+}
+function parseDate(s) { var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
+function memosOnDate(ds) { return state.memos.filter(function(m){ return m.startDate<=ds && m.endDate>=ds; }); }
+function canAddMemo(ds) { return memosOnDate(ds).length < state.MAX_PER_DAY; }
+function showToast(msg) {
+    DOM.toast.textContent=msg; DOM.toast.classList.add('show');
+    setTimeout(function(){ DOM.toast.classList.remove('show'); }, 2400);
+}
+function updateStickyIcon() {
+    DOM.toggleStickyIcon.style.stroke = state.showStickies ? 'currentColor' : '#ccc';
+    DOM.toggleStickyIcon.style.opacity = state.showStickies ? '1' : '0.5';
+}
+function updateViewButtons() {
+    DOM.btnWeekly.classList.toggle('active', state.viewMode==='weekly');
+    DOM.btnMonthly.classList.toggle('active', state.viewMode==='monthly');
+}
+
+/* ===== Month key helper ===== */
+function monthKey(year, month) {
+    return year + '-' + String(month+1).padStart(2,'0');
+}
+function currentMonthKeyFromState() {
+    return monthKey(state.currentDate.getFullYear(), state.currentDate.getMonth());
+}
+function monthMemosForKey(key) {
+    return state.monthMemos[key] || [];
+}
+
+function getPayload() {
+    return { showStickies: state.showStickies, viewMode: state.viewMode, memos: state.memos, monthMemos: state.monthMemos };
+}
+function saveToLocal() {
+    try { localStorage.setItem('wcalender_data', JSON.stringify(getPayload())); } catch (e) {}
+}
+
+async function init() {
+    bindEvents();
+    var localData = null, loadedHash = null;
+    try {
+        var saved = localStorage.getItem('wcalender_data');
+        if (saved) localData = JSON.parse(saved);
+        loadedHash = localStorage.getItem('wcalender_hash');
+    } catch (e) {}
+
+    var applyData = null;
+    try {
+        var res = await fetch('default_wcalender.json?_t=' + Date.now(), { cache: 'no-store' });
+        if (res.status === 404) {
+            try {
+                localStorage.removeItem('wcalender_data');
+                localStorage.removeItem('wcalender_hash');
+            } catch (e) {}
+            applyData = null;
+        } else if (res.ok) {
+            var serverData = await res.json();
+            var fileHash = JSON.stringify(serverData);
+            if (!localData || loadedHash !== fileHash) {
+                applyData = serverData;
+                try {
+                    localStorage.setItem('wcalender_hash', fileHash);
+                    localStorage.setItem('wcalender_data', fileHash);
+                } catch (e) {}
+            } else {
+                applyData = localData;
+            }
+        } else {
+            applyData = localData;
+        }
+    } catch (e) {
+        applyData = localData;
+    }
+
+    if (applyData) {
+        if (Array.isArray(applyData.memos)) state.memos = applyData.memos;
+        if (applyData.monthMemos && typeof applyData.monthMemos === 'object') state.monthMemos = applyData.monthMemos;
+        if (typeof applyData.showStickies !== 'undefined') state.showStickies = applyData.showStickies;
+        if (applyData.viewMode) state.viewMode = applyData.viewMode;
+    }
+    updateStickyIcon(); updateViewButtons(); render();
+}
+
+function setViewMode(mode) { state.viewMode=mode; updateViewButtons(); saveToLocal(); render(); }
+function render() { if(state.viewMode==='weekly') renderWeekly(); else renderMonthly(); renderMonthNoteChips(); }
+
+/* ===== Month note chips in header ===== */
+function renderMonthNoteChips() {
+    var key = currentMonthKeyFromState();
+    var notes = monthMemosForKey(key);
+    var area = DOM.monthNoteArea;
+    area.innerHTML = '';
+    notes.forEach(function(note) {
+        var chip = document.createElement('div');
+        chip.className = 'month-chip';
+        chip.style.backgroundColor = note.color || '#fde68a';
+        chip.title = stripHtml(note.text);
+        var dot = document.createElement('span'); dot.className = 'chip-dot'; chip.appendChild(dot);
+        var txt = document.createElement('span'); txt.className = 'chip-text'; txt.innerHTML = formatHtmlLine(note.text) || '(메모)';
+        chip.appendChild(txt);
+        chip.addEventListener('click', function() { openMonthSticky(key, note.id); });
+        area.appendChild(chip);
+    });
+    if (notes.length < state.MAX_PER_MONTH) {
+        var addBtn = document.createElement('button');
+        addBtn.className = 'month-add-btn'; addBtn.textContent = '+';
+        addBtn.title = '이달 메모 추가';
+        addBtn.addEventListener('click', function() { openMonthSticky(key, null); });
+        area.appendChild(addBtn);
+    }
+}
+/* rgba helper */
+function hexToRgba(hex, alpha) {
+    var r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+    return 'rgba('+r+','+g+','+b+','+alpha+')';
+}
+
+/* ===== Month Sticky Note modal ===== */
+var currentMonthNoteId = null;   // null = 신규, 문자열 = 편집
+var isMsnDragging = false;
+var msnDragSX=0, msnDragSY=0, msnDragLeft=0, msnDragTop=0;
+
+function openMonthSticky(key, noteId) {
+    currentMonthKey = key;
+    currentMonthNoteId = noteId || null;
+    var parts = key.split('-');
+    var note = noteId ? monthMemosForKey(key).find(function(n){ return n.id===noteId; }) : null;
+    var color = note ? (note.color || '#fde68a') : '#fde68a';
+
+    DOM.msnTitle.textContent = noteId
+        ? (parts[0] + '년 ' + parseInt(parts[1]) + '월 메모 수정')
+        : (parts[0] + '년 ' + parseInt(parts[1]) + '월 새 메모');
+    var textToLoad = note ? note.text : '';
+    if (textToLoad && !textToLoad.includes('<br') && !textToLoad.includes('<div') && textToLoad.includes('\n')) {
+        textToLoad = textToLoad.replace(/\n/g, '<br>');
+    }
+    DOM.monthStickyTextarea.innerHTML = textToLoad;
+    DOM.msnColor.value = color;
+    DOM.monthStickyNote.style.backgroundColor = color;
+    DOM.msnDeleteBtn.style.display = noteId ? 'inline-block' : 'none';
+    resetMsnPos();
+    DOM.monthStickyOverlay.style.display = 'block';
+    setTimeout(function(){ DOM.monthStickyTextarea.focus(); }, 60);
+}
+function closeMonthSticky() {
+    DOM.monthStickyOverlay.style.display = 'none';
+    currentMonthNoteId = null;
+}
+function resetMsnPos() {
+    DOM.monthStickyNote.style.left = '50%';
+    DOM.monthStickyNote.style.top = '50%';
+    DOM.monthStickyNote.style.marginLeft = '-170px';
+    DOM.monthStickyNote.style.marginTop = '-260px';
+}
+
+/* ===== Weekly ===== */
+function getWeekStart(date) {
+    var d=new Date(date); d.setHours(0,0,0,0); d.setDate(d.getDate()-d.getDay()); return d;
+}
+
+function renderWeekly() {
+    var ws=getWeekStart(state.currentDate), we=new Date(ws); we.setDate(we.getDate()+6);
+    var ys=ws.getFullYear(), ms=ws.getMonth()+1, ye=we.getFullYear(), me=we.getMonth()+1;
+    if(ys===ye && ms===me) DOM.titleLabel.textContent=ys+'년 '+ms+'월';
+    else if(ys===ye) DOM.titleLabel.textContent=ys+'년 '+ms+'월 ~ '+me+'월';
+    else DOM.titleLabel.textContent=ys+'.'+ms+' ~ '+ye+'.'+me;
+
+    var today=toDateStr(new Date());
+    var weekDates=[];
+    for(var i=0;i<7;i++){var d=new Date(ws);d.setDate(d.getDate()+i);weekDates.push({date:d,dateStr:toDateStr(d)});}
+
+    var grid=document.createElement('div');
+    grid.className='week-grid';
+    grid.style.gridTemplateRows='auto 1fr';
+
+    var corner=document.createElement('div'); corner.className='week-corner'; grid.appendChild(corner);
+    weekDates.forEach(function(item){
+        var isToday=item.dateStr===today;
+        var cell=document.createElement('div');
+        cell.className='week-header-cell'+(isToday?' today-col':'');
+        var dn=document.createElement('div'); dn.className='wday-name'; dn.textContent=daysOfWeek[item.date.getDay()];
+        if(item.date.getDay()===0) dn.style.color='#c62828';
+        if(item.date.getDay()===6) dn.style.color='#1565c0';
+        var dnum=document.createElement('div'); dnum.className='wdate-num'; dnum.textContent=item.date.getDate();
+        cell.appendChild(dn); cell.appendChild(dnum); grid.appendChild(cell);
+    });
+
+    var emptyCorner=document.createElement('div'); emptyCorner.className='week-corner'; emptyCorner.style.borderBottom='1px solid #eee'; grid.appendChild(emptyCorner);
+
+    weekDates.forEach(function(item){
+        var ds=item.dateStr, isToday=ds===today;
+        var col=document.createElement('div');
+        col.className='week-day-col'+(isToday?' today-col':'');
+
+        if(state.showStickies){
+            var dm=state.memos.filter(function(m){return m.startDate<=ds&&m.endDate>=ds;});
+            dm.forEach(function(memo){
+                var card=document.createElement('div'); card.className='sticky-card';
+                card.style.backgroundColor=memo.color||'#ffeb3b';
+                card.innerHTML=memo.text||'(빈 메모)';
+                card.title='클릭하여 수정';
+                card.draggable=true;
+                card.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',memo.id);e.dataTransfer.effectAllowed='move';e.stopPropagation();});
+                card.addEventListener('click',function(e){e.stopPropagation();openEditModal(memo.id);});
+                col.appendChild(card);
+            });
+        } else {
+            var dm2=state.memos.filter(function(m){return m.startDate<=ds&&m.endDate>=ds;});
+            if(dm2.length>0){
+                var wrap=document.createElement('div'); wrap.className='mini-icon-wrap';
+                dm2.forEach(function(memo){
+                    var ic=document.createElement('div'); ic.className='mini-icon';
+                    ic.style.backgroundColor=memo.color||'#ffeb3b'; ic.title=stripHtml(memo.text);
+                    ic.addEventListener('click',function(e){e.stopPropagation();openEditModal(memo.id);});
+                    wrap.appendChild(ic);
+                });
+                col.appendChild(wrap);
+            }
+        }
+
+        col.addEventListener('contextmenu',function(e){e.preventDefault();openNewModal(ds,ds);});
+        col.addEventListener('dragover',function(e){e.preventDefault();e.dataTransfer.dropEffect='move';});
+        col.addEventListener('drop',function(e){e.preventDefault();moveMemoTo(e.dataTransfer.getData('text/plain'),ds);});
+        grid.appendChild(col);
+    });
+
+    DOM.mainGrid.innerHTML=''; DOM.mainGrid.appendChild(grid);
+}
+
+/* ===== Monthly ===== */
+function renderMonthly() {
+    var year=state.currentDate.getFullYear(), month=state.currentDate.getMonth();
+    DOM.titleLabel.textContent=year+'년 '+(month+1)+'월';
+    var today=toDateStr(new Date());
+    var fd=new Date(year,month,1).getDay(), dim=new Date(year,month+1,0).getDate();
+    var dipm=new Date(year,month,0).getDate();
+    var tc=fd+dim, nd=(7-(tc%7))%7, wc=(tc+nd)/7;
+    var calDays=[];
+    for(var i=fd-1;i>=0;i--){var d=new Date(year,month-1,dipm-i);calDays.push({date:d,dateStr:toDateStr(d),isOther:true,maxTrack:-1});}
+    for(var i=1;i<=dim;i++){var d=new Date(year,month,i);calDays.push({date:d,dateStr:toDateStr(d),isOther:false,maxTrack:-1});}
+    for(var i=1;i<=nd;i++){var d=new Date(year,month+1,i);calDays.push({date:d,dateStr:toDateStr(d),isOther:true,maxTrack:-1});}
+
+    var viewStart=calDays[0].dateStr, viewEnd=calDays[calDays.length-1].dateStr;
+    var segments=[];
+
+    if(state.showStickies){
+        var vm=state.memos.filter(function(m){return m.endDate>=viewStart&&m.startDate<=viewEnd;})
+            .sort(function(a,b){return a.startDate.localeCompare(b.startDate)||(parseDate(b.endDate)-parseDate(a.endDate));});
+        var occ={}; calDays.forEach(function(d){occ[d.dateStr]=[];});
+        vm.forEach(function(memo){
+            var span=calDays.filter(function(d){return d.dateStr>=memo.startDate&&d.dateStr<=memo.endDate;});
+            if(!span.length) return;
+            var track=0;
+            while(track<state.MAX_PER_DAY){
+                var free=true;
+                for(var k=0;k<span.length;k++){if(occ[span[k].dateStr][track]){free=false;break;}}
+                if(free) break; track++;
+            }
+            if(track<state.MAX_PER_DAY){
+                span.forEach(function(d){occ[d.dateStr][track]=true;d.maxTrack=Math.max(d.maxTrack,track);});
+                var cw=-1;
+                span.forEach(function(d){
+                    var di=calDays.indexOf(d), wi=Math.floor(di/7), ci=(di%7)+1;
+                    if(wi!==cw){
+                        if(cw!==-1) segments[segments.length-1].endCol=7;
+                        cw=wi;
+                        segments.push({memo:memo,weekIndex:wi,startCol:ci,endCol:ci,track:track,isStart:d.dateStr===memo.startDate||segments.filter(function(s){return s.memo.id===memo.id;}).length===0});
+                    } else { segments[segments.length-1].endCol=ci; }
+                });
+                if(segments.length>0) segments[segments.length-1].isEnd=span[span.length-1].dateStr===memo.endDate;
+            }
+        });
+    }
+
+    var grid=document.createElement('div'); grid.className='grid';
+    grid.style.gridTemplateRows='auto repeat('+wc+', 1fr)';
+    daysOfWeek.forEach(function(name,idx){
+        var el=document.createElement('div'); el.className='day-name';
+        if(idx===0) el.style.color='#c62828';
+        if(idx===6) el.style.color='#1565c0';
+        el.textContent=name; grid.appendChild(el);
+    });
+
+    calDays.forEach(function(item,index){
+        var ds=item.dateStr, isToday=ds===today;
+        var cell=document.createElement('div');
+        cell.className='day'+(item.isOther?' other-month':'')+(isToday?' today':'');
+        cell.style.gridRow=Math.floor(index/7)+2;
+        cell.style.gridColumn=(index%7)+1;
+        var tb=document.createElement('div'); tb.className='day-top-bar';
+        var dsp=document.createElement('span'); dsp.className='date-num'; dsp.textContent=item.date.getDate();
+        tb.appendChild(dsp);
+        if(!state.showStickies){
+            var dm=state.memos.filter(function(m){return ds>=m.startDate&&ds<=m.endDate;});
+            if(dm.length>0){
+                var wr=document.createElement('div'); wr.className='mini-icon-wrap';
+                dm.slice(0,state.MAX_PER_DAY).forEach(function(memo){
+                    var ic=document.createElement('div'); ic.className='mini-icon';
+                    ic.style.backgroundColor=memo.color||'#ffeb3b'; ic.title=stripHtml(memo.text);
+                    ic.addEventListener('click',function(e){e.stopPropagation();openEditModal(memo.id);}); wr.appendChild(ic);
+                }); tb.appendChild(wr);
+            }
+        }
+        cell.appendChild(tb);
+        if(item.maxTrack>=0){var ph=document.createElement('div');ph.style.height=((item.maxTrack+1)*48)+'px';ph.style.flexShrink='0';cell.appendChild(ph);}
+        cell.addEventListener('contextmenu',function(e){e.preventDefault();openNewModal(ds,ds);});
+        cell.addEventListener('dragover',function(e){e.preventDefault();e.dataTransfer.dropEffect='move';});
+        cell.addEventListener('drop',function(e){e.preventDefault();moveMemoTo(e.dataTransfer.getData('text/plain'),ds);});
+        grid.appendChild(cell);
+    });
+
+    segments.forEach(function(seg){
+        var bar=document.createElement('div'); bar.className='sticky-bar';
+        bar.style.gridRow=seg.weekIndex+2;
+        bar.style.gridColumn=seg.startCol+'/'+(seg.endCol+1);
+        bar.style.marginTop=(30+seg.track*48)+'px';
+        bar.style.backgroundColor=seg.memo.color||'#ffeb3b';
+        if(seg.isStart){bar.style.borderTopLeftRadius='5px';bar.style.borderBottomLeftRadius='5px';bar.style.borderLeft='3px solid rgba(0,0,0,0.3)';}
+        else{bar.style.marginLeft='-4px';}
+        if(seg.isEnd){bar.style.borderTopRightRadius='5px';bar.style.borderBottomRightRadius='5px';}
+        else{bar.style.marginRight='-4px';}
+        bar.innerHTML=seg.memo.text?formatHtmlLine(seg.memo.text):'새 메모';
+        bar.title=stripHtml(seg.memo.text);
+        bar.draggable=true;
+        bar.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',seg.memo.id);e.dataTransfer.effectAllowed='move';e.stopPropagation();});
+        bar.addEventListener('click',function(e){e.stopPropagation();openEditModal(seg.memo.id);});
+        grid.appendChild(bar);
+    });
+
+    DOM.mainGrid.innerHTML=''; DOM.mainGrid.appendChild(grid);
+}
+
+/* ===== Modal ===== */
+function openNewModal(startDate, endDate) {
+    if(memosOnDate(startDate).length>=state.MAX_PER_DAY){showToast('하루 최대 '+state.MAX_PER_DAY+'개의 메모만 추가할 수 있습니다.');return;}
+    currentMemoId=null;
+    DOM.memoDateTitle.textContent='새 메모 추가';
+    DOM.memoTextarea.innerHTML=''; DOM.memoStartDate.value=startDate;
+    DOM.memoEndDate.value=endDate||startDate; DOM.memoColor.value='#ffeb3b';
+    resetModalPos(); DOM.memoModal.style.display='block'; DOM.memoTextarea.focus();
+}
+function openEditModal(memoId) {
+    var memo=state.memos.find(function(m){return m.id===memoId;}); if(!memo) return;
+    currentMemoId=memoId; DOM.memoDateTitle.textContent='메모 수정';
+    var textToLoad = memo.text || '';
+    if (textToLoad && !textToLoad.includes('<br') && !textToLoad.includes('<div') && textToLoad.includes('\n')) {
+        textToLoad = textToLoad.replace(/\n/g, '<br>');
+    }
+    DOM.memoTextarea.innerHTML = textToLoad;
+    DOM.memoStartDate.value=memo.startDate;
+    DOM.memoEndDate.value=memo.endDate; DOM.memoColor.value=memo.color||'#ffeb3b';
+    resetModalPos(); DOM.memoModal.style.display='block'; DOM.memoTextarea.focus();
+}
+function closeMemoModal(){DOM.memoModal.style.display='none';currentMemoId=null;}
+function resetModalPos(){
+    DOM.stickyNoteEl.style.left='50%'; DOM.stickyNoteEl.style.top='50%';
+    DOM.stickyNoteEl.style.marginLeft='-170px'; DOM.stickyNoteEl.style.marginTop='-200px';
+}
+function moveMemoTo(memoId, newDs) {
+    var memo=state.memos.find(function(m){return m.id===memoId;}); if(!memo) return;
+    var others=state.memos.filter(function(m){return m.id!==memoId&&m.startDate<=newDs&&m.endDate>=newDs;});
+    if(others.length>=state.MAX_PER_DAY){showToast('하루 최대 '+state.MAX_PER_DAY+'개의 메모만 허용됩니다.');return;}
+    var diff=Math.round((parseDate(memo.endDate)-parseDate(memo.startDate))/(86400000));
+    var ns=parseDate(newDs), ne=new Date(ns); ne.setDate(ne.getDate()+diff);
+    memo.startDate=newDs; memo.endDate=toDateStr(ne); saveToLocal(); render();
+}
+
+/* ===== Nav ===== */
+function navigatePrev(){
+    if(state.viewMode==='weekly') state.currentDate.setDate(state.currentDate.getDate()-7);
+    else state.currentDate.setMonth(state.currentDate.getMonth()-1);
+    render();
+}
+function navigateNext(){
+    if(state.viewMode==='weekly') state.currentDate.setDate(state.currentDate.getDate()+7);
+    else state.currentDate.setMonth(state.currentDate.getMonth()+1);
+    render();
+}
+
+/* ===== Save ===== */
+async function saveData() {
+    saveToLocal();
+    var payload = getPayload();
+    var dataStr = JSON.stringify(payload);
+    try {
+        var res = await fetch('/api/save-wcalendar', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload, null, 2)
+        });
+        if (res.ok) {
+            try {
+                localStorage.setItem('wcalender_hash', dataStr);
+                localStorage.setItem('wcalender_data', dataStr);
+            } catch (e) {}
+            DOM.saveIcon.style.transform = 'scale(1.5)';
+            setTimeout(function() { DOM.saveIcon.style.transform = 'none'; }, 200);
+            showToast('✅ 서버에 저장되었습니다 (default_wcalender.json)');
+            return;
+        }
+    } catch (e) {}
+    var ds = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
+    var a = document.createElement('a'); a.setAttribute('href', ds); a.setAttribute('download', 'default_wcalender.json');
+    document.body.appendChild(a); a.click(); a.remove();
+    showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.');
+}
+
+/* ===== Events ===== */
+function bindEvents(){
+    DOM.prevBtn.addEventListener('click',navigatePrev);
+    DOM.nextBtn.addEventListener('click',navigateNext);
+    DOM.todayBtn.addEventListener('click',function(){state.currentDate=new Date();render();});
+    DOM.saveIcon.addEventListener('click',saveData);
+    DOM.toggleStickyIcon.addEventListener('click',function(){state.showStickies=!state.showStickies;updateStickyIcon();saveToLocal();render();});
+    document.getElementById('exportWCalBtn').addEventListener('click', function() {
+        var now = new Date();
+        var dStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        var blob = new Blob([JSON.stringify(getPayload(), null, 2)], { type: 'application/json;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = 'wcalender-' + dStr + '.json';
+        a.click(); URL.revokeObjectURL(url);
+        showToast('JSON 파일로 내보냈습니다.');
+    });
+    document.getElementById('importWCalBtn').addEventListener('click', function() {
+        document.getElementById('importWCalInput').click();
+    });
+    document.getElementById('importWCalInput').addEventListener('change', async function(e) {
+        var f = e.target.files[0]; if (!f) return;
+        try {
+            var data = JSON.parse(await f.text());
+            if (Array.isArray(data.memos)) state.memos = data.memos;
+            if (data.monthMemos && typeof data.monthMemos === 'object') state.monthMemos = data.monthMemos;
+            if (typeof data.showStickies !== 'undefined') state.showStickies = data.showStickies;
+            if (data.viewMode) state.viewMode = data.viewMode;
+            saveToLocal(); updateStickyIcon(); updateViewButtons(); render();
+            showToast('✅ JSON 데이터를 불러왔습니다.');
+        } catch (err) {
+            showToast('⚠️ 올바른 JSON 파일이 아닙니다.');
+        }
+        e.target.value = '';
+    });
+    /* titleLabel 클릭 → 월 메모 모달 */
+    DOM.titleLabel.addEventListener('click', function(){
+        openMonthSticky(currentMonthKeyFromState(), null);
+    });
+    /* Sticky Note 모달: 닫기 */
+    DOM.msnCloseBtn.addEventListener('click', closeMonthSticky);
+    DOM.monthStickyOverlay.addEventListener('mousedown', function(e){
+        if(e.target===DOM.monthStickyOverlay) closeMonthSticky();
+    });
+    /* Sticky Note 모달: 색상 변경 → 실시간 배경 업데이트 */
+    DOM.msnColor.addEventListener('input', function(){
+        DOM.monthStickyNote.style.backgroundColor = DOM.msnColor.value;
+    });
+    /* Sticky Note 모달: 드래그 */
+    DOM.msnHeader.addEventListener('mousedown', function(e){
+        if(e.target.tagName.toLowerCase()==='button' || e.target.tagName.toLowerCase()==='input') return;
+        isMsnDragging=true; msnDragSX=e.clientX; msnDragSY=e.clientY;
+        var r=DOM.monthStickyNote.getBoundingClientRect();
+        DOM.monthStickyNote.style.marginLeft='0'; DOM.monthStickyNote.style.marginTop='0';
+        DOM.monthStickyNote.style.left=r.left+'px'; DOM.monthStickyNote.style.top=r.top+'px';
+        msnDragLeft=r.left; msnDragTop=r.top;
+    });
+    document.addEventListener('mousemove', function(e){
+        if(isMsnDragging){
+            DOM.monthStickyNote.style.left=(msnDragLeft+e.clientX-msnDragSX)+'px';
+            DOM.monthStickyNote.style.top=(msnDragTop+e.clientY-msnDragSY)+'px';
+        }
+    });
+
+    /* Sticky Note 모달: 저장 */
+    DOM.msnSaveBtn.addEventListener('click', function(){
+        var plain = DOM.monthStickyTextarea.textContent.trim();
+        if(!plain){ showToast('메모 내용을 입력하세요.'); return; }
+        var text = DOM.monthStickyTextarea.innerHTML;
+        if(!currentMonthKey) return;
+        var color = DOM.msnColor.value;
+        if(currentMonthNoteId) {
+            /* 수정 */
+            var notes = monthMemosForKey(currentMonthKey);
+            var n = notes.find(function(x){ return x.id===currentMonthNoteId; });
+            if(n){ n.text=text; n.color=color; }
+        } else {
+            /* 신규 */
+            var cnt = monthMemosForKey(currentMonthKey).length;
+            if(cnt >= state.MAX_PER_MONTH){ showToast('이달 최대 '+state.MAX_PER_MONTH+'개 제한'); return; }
+            if(!state.monthMemos[currentMonthKey]) state.monthMemos[currentMonthKey]=[];
+            state.monthMemos[currentMonthKey].push({
+                id:'mn-'+Math.random().toString(36).substr(2,9), text:text, color:color
+            });
+        }
+        closeMonthSticky();
+        saveToLocal();
+        renderMonthNoteChips();
+    });
+    /* Sticky Note 모달: 삭제 */
+    DOM.msnDeleteBtn.addEventListener('click', function(){
+        if(!currentMonthNoteId || !currentMonthKey) return;
+        state.monthMemos[currentMonthKey] = monthMemosForKey(currentMonthKey).filter(function(n){ return n.id!==currentMonthNoteId; });
+        closeMonthSticky();
+        saveToLocal();
+        renderMonthNoteChips();
+    });
+    DOM.closeMemoBtn.addEventListener('click',closeMemoModal);
+    DOM.memoModal.addEventListener('mousedown',function(e){if(e.target===DOM.memoModal)closeMemoModal();});
+    DOM.stickyHeader.addEventListener('mousedown',function(e){
+        if(e.target.tagName.toLowerCase()==='button') return;
+        isDraggingModal=true; modalStartX=e.clientX; modalStartY=e.clientY;
+        var r=DOM.stickyNoteEl.getBoundingClientRect();
+        DOM.stickyNoteEl.style.marginLeft='0'; DOM.stickyNoteEl.style.marginTop='0';
+        DOM.stickyNoteEl.style.left=r.left+'px'; DOM.stickyNoteEl.style.top=r.top+'px';
+        modalStartLeft=r.left; modalStartTop=r.top;
+    });
+    document.addEventListener('mousemove',function(e){
+        if(!isDraggingModal) return;
+        DOM.stickyNoteEl.style.left=(modalStartLeft+e.clientX-modalStartX)+'px';
+        DOM.stickyNoteEl.style.top=(modalStartTop+e.clientY-modalStartY)+'px';
+    });
+    document.addEventListener('mouseup',function(){ isDraggingModal=false; isMsnDragging=false; });
+
+    DOM.saveMemoBtn.addEventListener('click',function(){
+        var plain=DOM.memoTextarea.textContent.trim();
+        var text=plain ? DOM.memoTextarea.innerHTML : '';
+        var sd=DOM.memoStartDate.value, ed=DOM.memoEndDate.value||sd, color=DOM.memoColor.value;
+        if(currentMemoId){
+            var memo=state.memos.find(function(m){return m.id===currentMemoId;});
+            if(memo){
+                if(text==='') state.memos=state.memos.filter(function(m){return m.id!==currentMemoId;});
+                else{memo.text=text;memo.startDate=sd;memo.endDate=ed;memo.color=color;}
+            }
+        } else {
+            if(text!==''){
+                var blocked=false, s=parseDate(sd), eD=parseDate(ed);
+                for(var d=new Date(s);d<=eD;d.setDate(d.getDate()+1)){if(!canAddMemo(toDateStr(d))){blocked=true;break;}}
+                if(blocked){showToast('기간 중 하루 최대 '+state.MAX_PER_DAY+'개 제한 초과');return;}
+                state.memos.push({id:'memo-'+Math.random().toString(36).substr(2,9),text:text,startDate:sd,endDate:ed,color:color});
+            }
+        }
+        closeMemoModal(); saveToLocal(); render();
+    });
+    DOM.deleteMemoBtn.addEventListener('click',function(){
+        if(currentMemoId) state.memos=state.memos.filter(function(m){return m.id!==currentMemoId;});
+        closeMemoModal(); saveToLocal(); render();
+    });
+    /* 일간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
+    DOM.memoTextarea.addEventListener('contextmenu', function(e) {
+        var sel = window.getSelection();
+        if (sel.rangeCount > 0 && !sel.isCollapsed) {
+            var range = sel.getRangeAt(0);
+            if (DOM.memoTextarea.contains(range.commonAncestorContainer)) {
+                e.preventDefault();
+                document.execCommand('strikeThrough', false, null);
+            }
+        }
+    });
+
+
+    /* 월간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
+    DOM.monthStickyTextarea.addEventListener('contextmenu', function(e) {
+        var sel = window.getSelection();
+        if (sel.rangeCount > 0 && !sel.isCollapsed) {
+            var range = sel.getRangeAt(0);
+            if (DOM.monthStickyTextarea.contains(range.commonAncestorContainer)) {
+                e.preventDefault();
+                document.execCommand('strikeThrough', false, null);
+            }
+        }
+    });
+}
+
+init();
+</script>
+</body>
+</html>

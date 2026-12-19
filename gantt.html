@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Project Gantt Chart Tool</title>
+    <script src="./tailwind-cdn.js"></script>
+    <script src="./mermaid.min.js"></script>
+    
+
+    <style>
+        /* Google Fonts 오프라인 대체: 시스템 폰트 스택 사용 */
+        body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; transition: background-color 0.3s, color 0.3s; }
+        
+        .chart-view-wrapper {
+            position: relative;
+            flex: 1;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-scroll-container {
+            flex: 1;
+            overflow-x: auto; 
+            overflow-y: auto; 
+            background: #fafafa;
+            position: relative;
+            scrollbar-gutter: stable;
+        }
+
+        .mermaid-container { 
+            background: white; 
+            padding: 1.5rem; 
+            display: block; 
+            position: relative;
+        }
+
+        /* Sticky 위치 고정 및 마스킹을 위한 속성 */
+        #fixed-label-layer {
+            position: sticky;
+            left: 0;
+            width: 0; 
+            height: 0;
+            pointer-events: none; 
+            z-index: 30;
+            overflow: visible;
+        }
+
+        .sticky-project-label {
+            position: absolute;
+            width: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 13px;
+            color: #000;
+            text-align: center;
+            background: white;
+            border-right: 1px solid #cbd5e1;
+            border-bottom: 1px solid #e2e8f0; 
+            pointer-events: auto;
+            box-sizing: border-box;
+            padding: 10px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.03);
+            transition: top 0.1s, height 0.1s;
+            overflow: hidden;
+            word-break: break-all;
+            line-height: 1.2;
+        }
+
+        .chart-scroll-container::-webkit-scrollbar { height: 14px; width: 8px; }
+        .chart-scroll-container::-webkit-scrollbar-track { background: #f1f5f9; }
+        .chart-scroll-container::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 10px;
+            border: 4px solid #f1f5f9;
+        }
+        .chart-scroll-container::-webkit-scrollbar-thumb:hover { background: #1e293b; }
+
+        .item-row { transition: background-color 0.2s, box-shadow 0.2s, opacity 0.2s; }
+        .highlight-focus { background-color: #f0fdf4 !important; outline: 2px solid #a3e635; box-shadow: 0 0 10px rgba(163, 230, 53, 0.4); }
+
+        .item-row:hover .row-actions { opacity: 1; }
+        .row-actions { opacity: 0; transition: opacity 0.2s; }
+        
+        .tree-line {
+            border-left: 2px solid #e2e8f0;
+            margin-left: 1.25rem;
+            padding-left: 0.5rem;
+        }
+
+        .toggle-btn { transition: transform 0.2s ease-in-out; }
+        .toggle-btn.collapsed { transform: rotate(-90deg); }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .mermaid-container svg { max-width: none !important; }
+        
+        #custom-context-menu {
+            position: fixed; z-index: 1000; background: white; border: 1px solid #e2e8f0; border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 4px; min-width: 130px; display: none;
+        }
+        #custom-context-menu button {
+            width: 100%; text-align: left; padding: 8px 12px; font-size: 12px; font-weight: 600;
+            border-radius: 4px; transition: background 0.2s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        #custom-context-menu button:hover { background: #f1f5f9; color: #2563eb; }
+
+        body.dark-mode { background-color: #0f172a; color: #f8fafc; }
+        .dark-mode header { background-color: #1e293b; border-color: #334155; }
+        .dark-mode border-slate-200 { border-color: #334155; }
+        .dark-mode aside { background-color: #0f172a; border-color: #334155; }
+        .dark-mode .item-row { background-color: #1e293b; border-color: #334155; }
+        .dark-mode .sticky-project-label { background-color: #1e293b; color: #f8fafc; border-right-color: #475569; border-bottom-color: #334155; }
+        .dark-mode #custom-context-menu { background: #1e293b; border-color: #334155; }
+        .dark-mode #custom-context-menu button { color: #cbd5e1; }
+        .dark-mode #custom-context-menu button:hover { background: #334155; color: white; }
+
+        /* 이미지 모달 조작 전용 스타일 */
+        #env-image-container {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+        }
+        #env-image-container:active {
+            cursor: grabbing;
+        }
+        #env-img {
+            transition: transform 0.1s ease-out;
+            transform-origin: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 overflow-hidden" onclick="closeContextMenu()">
+
+    <!-- 환경 정보 이미지 모달 -->
+    <div id="env-modal" class="fixed inset-0 z-[100] hidden flex flex-col items-center justify-center bg-black/80 backdrop-blur-md" onclick="closeEnvModal()">
+        <div class="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-3 z-[110]" onclick="event.stopPropagation()">
+            <div class="flex bg-white/20 backdrop-blur-md border border-white/30 rounded-full p-1 shadow-lg">
+                <button onclick="zoomEnvImg(0.2)" class="w-10 h-10 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition-all" title="확대">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                </button>
+                <div class="w-px h-6 bg-white/30 self-center"></div>
+                <button onclick="zoomEnvImg(-0.2)" class="w-10 h-10 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition-all" title="축소">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                </button>
+                <div class="w-px h-6 bg-white/30 self-center"></div>
+                <button onclick="resetEnvImg()" class="w-10 h-10 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition-all" title="초기화">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline></svg>
+                </button>
+            </div>
+            <button onclick="closeEnvModal()" class="bg-red-500 hover:bg-red-600 w-10 h-10 flex items-center justify-center rounded-full transition-all shadow-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+
+        <div id="env-image-container" class="w-full h-full flex items-center justify-center overflow-hidden" onclick="event.stopPropagation()">
+            <img id="env-img" src="env.png" alt="환경 설정 정보" class="max-w-[85%] max-h-[85%] rounded-lg shadow-2xl" onerror="this.parentElement.innerHTML='<div class=\'text-white font-bold text-xl\'>env.png 파일을 찾을 수 없습니다.</div>'">
+        </div>
+        
+        <div class="absolute bottom-6 text-white/50 text-xs font-medium pointer-events-none">
+            마우스 드래그로 이동 | 휠 스크롤로 확대/축소
+        </div>
+    </div>
+
+    <!-- 상태 변경 컨텍스트 메뉴 -->
+    <div id="custom-context-menu">
+        <button onclick="updateSelectedStatus('시작 전')"><span class="w-3 h-3 shrink-0 bg-[#cbd5e1] rounded-sm border border-slate-400"></span> 시작 전</button>
+        <button onclick="updateSelectedStatus('진행 중')"><span class="w-3 h-3 shrink-0 bg-[#3b82f6] rounded-sm border border-blue-600"></span> 진행 중</button>
+        <button onclick="updateSelectedStatus('지연')"><span class="w-3 h-3 shrink-0 bg-[#f87171] rounded-sm border border-red-500"></span> 지연</button>
+        <button onclick="updateSelectedStatus('지연진행')"><span class="w-3 h-3 shrink-0 bg-[#a3e635] rounded-sm border border-lime-600"></span> 지연진행</button>
+        <button onclick="updateSelectedStatus('완료')"><span class="w-3 h-3 shrink-0 bg-[#22c55e] rounded-sm border border-green-600"></span> 완료</button>
+    </div>
+
+    <div class="h-screen flex flex-col">
+        <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0 shadow-sm z-40">
+            <div class="flex items-center gap-3">
+                <button onclick="handleSaveToServer()" title="서버에 저장" class="hover:scale-110 active:scale-95 transition-all text-stone-800 outline-none flex items-center justify-center p-0 bg-transparent border-none cursor-pointer">
+                    <svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="8,4 8,40 40,40" /><rect x="14" y="10" width="16" height="6" rx="1" /><rect x="24" y="22" width="16" height="6" rx="1" /><line x1="32" y1="28" x2="32" y2="36" stroke-dasharray="2 4" /></svg>
+                </button>
+                <h1 onclick="openEnvModal()" class="text-xl font-bold tracking-tight text-slate-800 cursor-pointer hover:text-blue-600 transition-colors select-none">
+                    Web Gantt Manager
+                    <span onclick="event.stopPropagation(); triggerMergeAndSave()" class="text-xs font-normal text-slate-400 ml-2 dark:text-slate-500 cursor-pointer hover:text-emerald-600 transition-colors" title="다중 JSON 통합 저장">Version 1.8 (Scroll Precision Fix)</span>
+                </h1>
+            </div>
+            <div class="flex items-center gap-2 relative">
+                <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition-all mr-2" title="테마 변경">
+                    <svg id="dark-mode-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-700 dark:text-slate-200">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+                <button onclick="saveWBSFile('json')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm font-semibold flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    WBS 저장
+                </button>
+                <button onclick="triggerFileSelect()" class="px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors text-sm font-semibold flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                    WBS 불러오기
+                </button>
+                <input type="file" id="file-selector" class="hidden" accept=".json" onchange="readWBSFile(event)">
+                <input type="file" id="merge-save-selector" class="hidden" accept=".json" multiple onchange="mergeAndSaveJSONFiles(event)">
+                <div class="w-px h-6 bg-slate-200 mx-2"></div>
+                <button onclick="addRootItem()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold flex items-center gap-2 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    프로젝트 추가
+                </button>
+                <button onclick="downloadChartImage()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors flex items-center gap-2 text-sm font-semibold border border-slate-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    이미지 저장
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 flex overflow-hidden">
+            <aside id="wbs-sidebar" class="w-[450px] border-r border-slate-200 bg-white flex flex-col shrink-0">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                    <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider">WBS 구조</h2>
+                    <span id="task-count" class="text-xs bg-slate-200 px-2 py-0.5 rounded-full font-medium">0 / 0 Items</span>
+                </div>
+                <div id="tree-container" class="flex-1 overflow-y-auto p-4 space-y-2"></div>
+            </aside>
+
+            <section class="flex-1 bg-slate-100 p-6 overflow-hidden flex flex-col">
+                <div id="status-notification" class="hidden mb-4 p-3 rounded-lg text-sm font-medium border transition-all duration-300 shadow-sm"></div>
+                <div class="chart-view-wrapper bg-white rounded-xl shadow-lg border border-slate-200">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-white z-40">
+                        <h3 class="font-bold text-slate-700">실시간 간트 차트 뷰</h3>
+                        <div class="flex items-center gap-6">
+                            <div class="flex bg-slate-100 p-1 rounded-md border border-slate-200">
+                                <button id="view-day" onclick="setViewMode('day')" class="view-btn px-3 py-1 text-xs font-bold rounded bg-white shadow-sm text-slate-800 transition-all active">일간</button>
+                                <button id="view-week" onclick="setViewMode('week')" class="view-btn px-3 py-1 text-xs font-bold rounded text-slate-500 hover:text-slate-800 transition-all">주간</button>
+                                <button id="view-month" onclick="setViewMode('month')" class="view-btn px-3 py-1 text-xs font-bold rounded text-slate-500 hover:text-slate-800 transition-all">월간</button>
+                            </div>
+                            <div class="flex gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+                                <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#cbd5e1] rounded-sm border border-slate-400"></span> 시작 전</span>
+                                <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#3b82f6] rounded-sm border border-blue-600"></span> 진행 중</span>
+                                <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#f87171] rounded-sm border border-red-500"></span> 지연</span>
+                                <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#a3e635] rounded-sm border border-lime-600"></span> 지연진행</span>
+                                <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#22c55e] rounded-sm border border-green-600"></span> 완료</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Gantt Chart Area -->
+                    <div id="chart-viewport" class="flex-1 overflow-x-auto overflow-y-auto relative bg-slate-50 pb-32 custom-scrollbar">
+                        <!-- 고정 좌측 타이틀 영역 -->
+                        <div id="fixed-label-layer" class="pointer-events-none"></div>
+                        <!-- 간트 차트 렌더링 영역 -->
+                        <div class="relative">
+                            <div id="mermaid-graph" class="mermaid-container"></div>
+                        </div>
+                        <div id="drag-proxy" class="fixed pointer-events-none z-50 rounded bg-blue-50 border border-blue-200 opacity-80 shadow hidden"></div>
+                        <!-- 커스텀 우클릭 메뉴 -->
+                        <div id="custom-context-menu" class="hidden fixed z-50 bg-white shadow-lg border border-slate-200 rounded py-1 text-xs w-24">
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. 글로벌 상태 및 초기 데이터 ---
+        window.currentViewMode = 'day';
+        window.isDarkMode = false; 
+        window.selectedItemIdForStatus = null;
+        window.treeData = [];
+        window.initialScrollDone = false; // 최초 스크롤 플래그 추가
+
+        // 이미지 모달 상태 변수
+        let envModalState = {
+            scale: 1,
+            posX: 0,
+            posY: 0,
+            isDragging: false,
+            startX: 0,
+            startY: 0
+        };
+
+        // 드래그 앤 드롭 상태 변수
+        let draggedItemId = null;
+
+        const DEFAULT_SAMPLE_DATA = [
+            {
+                "id": "p1", "name": "비안전제어기기 2.0", "type": "project", "collapsed": false,
+                "children": [
+                    {
+                        "id": "g1", "name": "IOM", "type": "group", "collapsed": false,
+                        "children": [
+                            {
+                                "id": "t1", "name": "DO", "type": "task", "collapsed": false,
+                                "children": [
+                                    { "id": "i1", "name": "설정 초기화", "start": "2026-03-01", "duration": 5, "type": "item", "status": "완료" },
+                                    { "id": "i2", "name": "통신 채널 연결", "start": "2026-03-07", "duration": 4, "type": "item", "status": "진행 중" }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": "p2", "name": "안전제어기기 개발문서", "type": "project", "collapsed": false,
+                "children": [
+                    {
+                        "id": "g2", "name": "문서 설계", "type": "group", "collapsed": false,
+                        "children": [
+                            {
+                                "id": "t2", "name": "사양서 작성", "type": "task", "collapsed": false,
+                                "children": [
+                                    { "id": "i3", "name": "초안 검토", "start": "2026-03-12", "duration": 3, "type": "item", "status": "지연진행" },
+                                    { "id": "i4", "name": "최종 승인", "start": "2026-03-16", "duration": 2, "type": "item", "status": "시작 전" }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        let treeContainer, mermaidContainer, labelLayer, scrollViewport, statusNotification, contextMenu;
+
+        const TOP_PADDING = 70;
+        const LEFT_PADDING = 150;
+        const DAY_WIDTH = 25; 
+
+        // --- 2. 유틸리티 함수 ---
+        function getItemById(id, data = window.treeData) {
+            for (let item of data) {
+                if (item && item.id === id) return item;
+                if (item && item.children) {
+                    let found = getItemById(id, item.children);
+                    if (found) return found;
+                }
+            }
+            return null;
+        }
+
+        function getProjectDateRange() {
+            let minD = null, maxD = null;
+            const trv = (items) => items.forEach(i => {
+                if (i && i.start) {
+                    const s = new Date(i.start);
+                    s.setHours(0, 0, 0, 0);
+                    const d = parseInt(i.duration) || 0;
+                    let e = new Date(s); 
+                    let add = 0;
+                    while (add < d) {
+                        if (e.getDay() !== 0 && e.getDay() !== 6) add++;
+                        if (add < d) e.setDate(e.getDate() + 1);
+                    }
+                    if (!minD || s < minD) minD = s; if (!maxD || e > maxD) maxD = e;
+                }
+                if (i && i.children) trv(i.children);
+            });
+            trv(window.treeData);
+            return { minD, maxD };
+        }
+
+        function formatDateToYYYYMMDD(d) {
+            if (!d) return "";
+            const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, "0"); const day = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${day}`;
+        }
+
+        function getWorkingDaysCount(startDate, endDate) {
+            let count = 0; 
+            let cur = new Date(startDate); cur.setHours(0, 0, 0, 0);
+            let end = new Date(endDate); end.setHours(0, 0, 0, 0);
+            while (cur <= end) { 
+                if (cur.getDay() !== 0 && cur.getDay() !== 6) count++; 
+                cur.setDate(cur.getDate() + 1); 
+            }
+            return count;
+        }
+
+        // --- 3. 이미지 모달 조작 함수들 (확대/축소/이동) ---
+        function openEnvModal() {
+            const modal = document.getElementById('env-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                resetEnvImg();
+            }
+        }
+
+        function closeEnvModal() {
+            const modal = document.getElementById('env-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function applyEnvImgTransform() {
+            const img = document.getElementById('env-img');
+            if (img) {
+                img.style.transform = `translate(${envModalState.posX}px, ${envModalState.posY}px) scale(${envModalState.scale})`;
+            }
+        }
+
+        function zoomEnvImg(delta) {
+            envModalState.scale = Math.max(0.5, Math.min(5, envModalState.scale + delta));
+            applyEnvImgTransform();
+        }
+
+        function resetEnvImg() {
+            envModalState = { scale: 1, posX: 0, posY: 0, isDragging: false, startX: 0, startY: 0 };
+            applyEnvImgTransform();
+        }
+
+        function initEnvModalEvents() {
+            const container = document.getElementById('env-image-container');
+            if (!container) return;
+
+            container.addEventListener('mousedown', (e) => {
+                envModalState.isDragging = true;
+                envModalState.startX = e.clientX - envModalState.posX;
+                envModalState.startY = e.clientY - envModalState.posY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!envModalState.isDragging) return;
+                envModalState.posX = e.clientX - envModalState.startX;
+                envModalState.posY = e.clientY - envModalState.startY;
+                applyEnvImgTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                envModalState.isDragging = false;
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.1 : -0.1;
+                zoomEnvImg(delta);
+            }, { passive: false });
+        }
+
+        // --- 4. 드래그 앤 드롭 함수들 ---
+        function handleDragStart(e, id) {
+            draggedItemId = id;
+            e.dataTransfer.effectAllowed = 'move';
+            setTimeout(() => {
+                const node = document.getElementById(`tree-node-${id}`);
+                if(node) node.querySelector('.item-row').classList.add('opacity-50');
+            }, 0);
+        }
+
+        function handleDragOver(e, id) {
+            e.preventDefault(); 
+            e.dataTransfer.dropEffect = 'move';
+            if (draggedItemId === id) return;
+            const node = document.getElementById(`tree-node-${id}`);
+            if(node) node.querySelector('.item-row').classList.add('border-blue-400', 'bg-blue-50', 'dark:bg-blue-900');
+        }
+
+        function handleDragLeave(e, id) {
+            const node = document.getElementById(`tree-node-${id}`);
+            if(node) node.querySelector('.item-row').classList.remove('border-blue-400', 'bg-blue-50', 'dark:bg-blue-900');
+        }
+
+        function handleDragEnd(e) {
+            document.querySelectorAll('.item-row').forEach(row => {
+                row.classList.remove('opacity-50', 'border-blue-400', 'bg-blue-50', 'dark:bg-blue-900');
+            });
+            draggedItemId = null;
+        }
+
+        function handleDrop(e, id) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const node = document.getElementById(`tree-node-${id}`);
+            if(node) node.querySelector('.item-row').classList.remove('border-blue-400', 'bg-blue-50', 'dark:bg-blue-900');
+
+            if (!draggedItemId || draggedItemId === id) return;
+
+            let sourceArr = null;
+            let targetArr = null;
+            let dragIdx = -1;
+            let dropIdx = -1;
+            let draggedNode = null;
+            let targetNode = null;
+
+            const findSource = (arr) => {
+                for (let i = 0; i < arr.length; i++) {
+                    if (arr[i].id === draggedItemId) {
+                        sourceArr = arr;
+                        dragIdx = i;
+                        draggedNode = arr[i];
+                        return true;
+                    }
+                    if (arr[i].children && findSource(arr[i].children)) return true;
+                }
+                return false;
+            };
+
+            const findTarget = (arr) => {
+                for (let i = 0; i < arr.length; i++) {
+                    if (arr[i].id === id) {
+                        targetArr = arr;
+                        dropIdx = i;
+                        targetNode = arr[i];
+                        return true;
+                    }
+                    if (arr[i].children && findTarget(arr[i].children)) return true;
+                }
+                return false;
+            };
+
+            findSource(window.treeData);
+            findTarget(window.treeData);
+
+            if (sourceArr && targetArr) {
+                const isDescendant = (node, targetId) => {
+                    if (node.id === targetId) return true;
+                    if (node.children) {
+                        for (let child of node.children) {
+                            if (isDescendant(child, targetId)) return true;
+                        }
+                    }
+                    return false;
+                };
+
+                if (isDescendant(draggedNode, id)) {
+                    return;
+                }
+
+                let addedAsChild = false;
+                if (targetNode && (!targetNode.children || targetNode.children.length === 0)) {
+                    if ((draggedNode.type === 'item' && targetNode.type === 'task') ||
+                        (draggedNode.type === 'task' && targetNode.type === 'group') ||
+                        (draggedNode.type === 'group' && targetNode.type === 'project')) {
+                        
+                        sourceArr.splice(dragIdx, 1);
+                        if (!targetNode.children) targetNode.children = [];
+                        targetNode.children.push(draggedNode);
+                        targetNode.collapsed = false;
+                        addedAsChild = true;
+                    }
+                }
+
+                if (!addedAsChild) {
+                    sourceArr.splice(dragIdx, 1);
+                    
+                    if (sourceArr === targetArr && dragIdx < dropIdx) {
+                        dropIdx--;
+                    }
+                    
+                    targetArr.splice(dropIdx, 0, draggedNode);
+                }
+                
+                renderUI();
+            }
+        }
+
+        // --- 5. 렌더링 및 트리 동작 함수 ---
+        function renderTree(data, level = 0) {
+            if (!data || !Array.isArray(data)) return '';
+            return data.map((item, index) => {
+                if (!item) return '';
+                const hasChildren = item.children && item.children.length > 0;
+                let icon = '', nameStyle = '', displayName = item.name || '', extraInfo = '';
+                const isDark = window.isDarkMode;
+
+                if (item.type === 'project') {
+                    icon = '<svg class="text-blue-600" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+                    nameStyle = isDark ? "color: #60a5fa !important; font-weight: 900;" : "color: #2563eb !important; font-weight: 900;";
+                } else if (item.type === 'group') {
+                    icon = '<svg class="text-amber-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+                    nameStyle = isDark ? "color: #fbbf24 !important; font-weight: 700;" : "color: #d97706 !important; font-weight: 700;";
+                    
+                    if (hasChildren) {
+                        let minD = null, maxD = null;
+                        const findRange = (items) => items.forEach(i => {
+                            if (i.type === 'item' && i.start) {
+                                const s = new Date(i.start); s.setHours(0, 0, 0, 0);
+                                const d = parseInt(i.duration) || 0;
+                                let e = new Date(s);
+                                let add = 0;
+                                while (add < d) {
+                                    if (e.getDay() !== 0 && e.getDay() !== 6) add++;
+                                    if (add < d) e.setDate(e.getDate() + 1);
+                                }
+                                if (!minD || s < minD) minD = s; 
+                                if (!maxD || e > maxD) maxD = e;
+                            }
+                            if (i.children) findRange(i.children);
+                        });
+                        findRange(item.children);
+
+                        if (minD && maxD) {
+                            const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
+                            extraInfo = `<span class="text-[11px] text-amber-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)})</span>`;
+                        }
+                    }
+                } else if (item.type === 'task') {
+                    icon = '<svg class="text-indigo-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>';
+                    nameStyle = isDark ? "color: #e2e8f0 !important;" : "color: #1e293b !important; font-weight: 600;";
+                    
+                    if (hasChildren) {
+                        let minD = null, maxD = null;
+                        const findRange = (items) => items.forEach(i => {
+                            if (i.type === 'item' && i.start) {
+                                const s = new Date(i.start); s.setHours(0, 0, 0, 0);
+                                const d = parseInt(i.duration) || 0;
+                                let e = new Date(s);
+                                let add = 0;
+                                while (add < d) {
+                                    if (e.getDay() !== 0 && e.getDay() !== 6) add++;
+                                    if (add < d) e.setDate(e.getDate() + 1);
+                                }
+                                if (!minD || s < minD) minD = s; 
+                                if (!maxD || e > maxD) maxD = e;
+                            }
+                            if (i.children) findRange(i.children);
+                        });
+                        findRange(item.children);
+
+                        if (minD && maxD) {
+                            const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
+                            extraInfo = `<span class="text-[11px] text-indigo-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)})</span>`;
+                        }
+                    }
+                } else {
+                    icon = '<svg class="text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>';
+                    nameStyle = isDark ? "color: #cbd5e1 !important;" : "color: #1e293b !important; font-weight: 500;";
+                }
+                if (item.status === '완료') nameStyle += " text-decoration: line-through; opacity: 0.6;";
+
+                const actionsHtml = `
+                    <div class="row-actions flex ${item.type === 'group' ? 'flex-col items-end' : 'gap-0.5'} shrink-0 ml-2">
+                        <div class="flex items-center gap-1">
+                            <div class="cursor-grab p-0.5 text-slate-400 hover:text-blue-600 active:cursor-grabbing drag-handle" title="드래그하여 순서 변경"
+                                 onmousedown="this.closest('.item-row').setAttribute('draggable', 'true')"
+                                 onmouseup="this.closest('.item-row').setAttribute('draggable', 'false')"
+                                 onmouseleave="this.closest('.item-row').setAttribute('draggable', 'false')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1.5"/><circle cx="9" cy="5" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>
+                            </div>
+                            ${item.type !== 'item' ? `<button onclick="addChild('${item.id}')" class="p-0.5 text-blue-500 hover:bg-blue-50 rounded"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="duplicateItem('${item.id}')" class="p-0.5 text-slate-300 hover:text-emerald-500 rounded"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="1" ry="1"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"></path></svg></button>
+                            <button onclick="removeItemById('${item.id}')" class="p-0.5 text-slate-300 hover:text-red-500 rounded"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg></button>
+                        </div>
+                    </div>
+                `;
+
+                return `
+                    <div class="item-node mb-1" id="tree-node-${item.id}">
+                        <div class="item-row p-2 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 bg-white shadow-sm flex items-center group transition-colors"
+                             ondragstart="handleDragStart(event, '${item.id}')"
+                             ondragover="handleDragOver(event, '${item.id}')"
+                             ondragleave="handleDragLeave(event, '${item.id}')"
+                             ondrop="handleDrop(event, '${item.id}')"
+                             ondragend="handleDragEnd(event)">
+                             
+                            <div class="w-6 h-6 flex items-center justify-center shrink-0">
+                                ${hasChildren ? `<button onclick="toggleCollapse('${item.id}')" class="toggle-btn p-1 hover:bg-slate-200 rounded ${item.collapsed ? 'collapsed' : ''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
+                            </div>
+                            <span class="shrink-0 ml-1">${icon}</span>
+                            <input id="input-name-${item.id}" type="text" value="${displayName}" onchange="updateItemById('${item.id}', 'name', this.value)" 
+                                class="text-sm bg-transparent border-none focus:ring-1 focus:ring-blue-400 rounded px-1 flex-1 min-w-0 outline-none ml-1" style="${nameStyle}">
+                            ${extraInfo}
+                            ${actionsHtml}
+                        </div>
+                        <div class="flex items-center gap-3 px-8 mt-1">
+                            <span class="text-[10px] font-bold uppercase text-slate-400">${item.type}</span>
+                            ${item.type === 'item' ? `
+                                <div class="flex items-center gap-2">
+                                    <input id="input-start-${item.id}" type="date" value="${item.start || ''}" onchange="updateItemById('${item.id}', 'start', this.value)" class="text-[10px] border-none bg-slate-50 rounded px-1 outline-none">
+                                    <div class="flex items-center gap-0.5 bg-slate-50 rounded px-1"><input id="input-duration-${item.id}" type="number" value="${item.duration}" onchange="updateItemById('${item.id}', 'duration', this.value)" class="text-[10px] w-8 border-none bg-transparent text-right outline-none"><span class="text-[10px] text-slate-500 font-medium pr-1">일</span></div>
+                                    <select id="input-status-${item.id}" onchange="updateItemById('${item.id}', 'status', this.value)" class="text-[10px] border-none bg-slate-50 rounded px-1 outline-none cursor-pointer">
+                                        <option value="시작 전" ${item.status === '시작 전' ? 'selected' : ''}>시작 전</option>
+                                        <option value="진행 중" ${item.status === '진행 중' ? 'selected' : ''}>진행 중</option>
+                                        <option value="지연" ${item.status === '지연' ? 'selected' : ''}>지연</option>
+                                        <option value="지연진행" ${item.status === '지연진행' ? 'selected' : ''}>지연진행</option>
+                                        <option value="완료" ${item.status === '완료' ? 'selected' : ''}>완료</option>
+                                    </select>
+                                </div>
+                            ` : ''}
+                        </div>
+                        ${(hasChildren && !item.collapsed) ? `<div class="tree-line">${renderTree(item.children, level + 1)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function recalculateStatuses(nodes) {
+            if (!nodes) return;
+            nodes.forEach(node => {
+                if (node.type !== 'item') {
+                    if (node.children && node.children.length > 0) {
+                        recalculateStatuses(node.children);
+                        let allDone = true;
+                        node.children.forEach(c => {
+                            if (c.status !== '완료') allDone = false;
+                        });
+                        node.status = allDone ? '완료' : '진행 중';
+                    } else {
+                        node.status = '시작 전';
+                    }
+                } else if (node.children && node.children.length > 0) {
+                    recalculateStatuses(node.children);
+                }
+            });
+        }
+
+        function saveToLocal() {
+            try {
+                const dataStr = JSON.stringify(window.treeData);
+                localStorage.setItem('gantt_default', dataStr);
+            } catch (e) {}
+        }
+
+        function showToast(message, isError = false) {
+            const old = document.getElementById('_saveToast');
+            if (old) old.remove();
+            const toast = document.createElement('div');
+            toast.id = '_saveToast';
+            toast.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999999;padding:12px 20px;border-radius:10px;font-size:0.9rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,0.18);pointer-events:none;transition:opacity 0.4s;opacity:1;' + (isError ? 'background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;' : 'background:#f0fdf4;color:#166534;border:1px solid #86efac;');
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => { if (toast.parentNode) toast.remove(); }, 400); }, 2500);
+        }
+
+        function renderUI() {
+            saveToLocal();
+            recalculateStatuses(window.treeData);
+            if (!treeContainer) return;
+            treeContainer.innerHTML = renderTree(window.treeData);
+            let total = 0;
+            let completed = 0;
+            const cF = (arr) => { 
+                if (!arr) return; 
+                arr.forEach(i => { 
+                    if (i && i.type === 'item') {
+                        total++; 
+                        if (i.status === '완료') completed++;
+                    }
+                    if(i && i.children) cF(i.children); 
+                }); 
+            }; 
+            cF(window.treeData);
+            const countEl = document.getElementById('task-count');
+            if (countEl) countEl.innerText = `${completed} / ${total} Items`;
+            updateChart();
+        }
+
+        function toggleCollapse(id) {
+            const item = getItemById(id);
+            if (item) {
+                item.collapsed = !item.collapsed;
+                
+                // 프로젝트(항목)를 펼치거나 닫을 때 무조건 오늘(기준일)을 중앙에 오도록 정렬
+                window.forceCenterDate = new Date();
+                
+                renderUI();
+                setTimeout(() => {
+                    const node = document.getElementById(`tree-node-${id}`);
+                    if (node) {
+                        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        const row = node.querySelector('.item-row');
+                        if (row) {
+                            row.classList.add('highlight-focus');
+                            setTimeout(() => row.classList.remove('highlight-focus'), 2000);
+                        }
+                    }
+                }, 100);
+            }
+        }
+
+        function openContextMenu(e, id) {
+            e.preventDefault();
+            e.stopPropagation(); 
+            window.selectedItemIdForStatus = id;
+            if (contextMenu) {
+                contextMenu.style.left = e.pageX + 'px';
+                contextMenu.style.top = e.pageY + 'px';
+                contextMenu.style.display = 'block';
+            }
+        }
+
+        function closeContextMenu() { 
+            if (contextMenu) contextMenu.style.display = 'none'; 
+        }
+
+        function updateSelectedStatus(status) {
+            if (window.selectedItemIdForStatus) {
+                const item = getItemById(window.selectedItemIdForStatus);
+                if (item) { item.status = status; renderUI(); }
+                closeContextMenu();
+            }
+        }
+
+        let renderUITimeout = null;
+        function updateItemById(id, field, value) {
+            const item = getItemById(id);
+            if (item) {
+                item[field] = (field === 'name') ? value.replace(/\s*\(\d+일\)$/, '').replace(/\s*\(\d{2}\.\d.2}\s*~\s*\d{2}\.\d.2}\)$/, '') : value;
+                
+                clearTimeout(renderUITimeout);
+                renderUITimeout = setTimeout(() => {
+                    const activeEl = document.activeElement;
+                    const activeId = activeEl ? activeEl.id : null;
+                    let selStart = null, selEnd = null;
+                    if (activeEl && activeEl.tagName === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'number')) {
+                        try { selStart = activeEl.selectionStart; selEnd = activeEl.selectionEnd; } catch(e) {}
+                    }
+                    
+                    renderUI();
+                    
+                    if (activeId) {
+                        const el = document.getElementById(activeId);
+                        if (el) {
+                            el.focus();
+                            if (selStart !== null && selEnd !== null) {
+                                try { el.setSelectionRange(selStart, selEnd); } catch(e) {}
+                            }
+                        }
+                    }
+                }, 500);
+            }
+        }
+
+        function removeItemById(id, data = window.treeData) {
+            for (let i = 0; i < data.length; i++) {
+                if (data[i] && data[i].id === id) { data.splice(i, 1); renderUI(); return true; }
+                if (data[i] && data[i].children) { if (removeItemById(id, data[i].children)) return true; }
+            }
+            return false;
+        }
+
+        function duplicateItem(id) {
+            const genUid = () => 'copy_' + Math.random().toString(36).substr(2, 9);
+            const assignNewIds = (n) => {
+                const newNode = { ...n, id: genUid() };
+                if (newNode.children) newNode.children = newNode.children.map(assignNewIds);
+                return newNode;
+            };
+            const trv = (arr) => {
+                for (let i = 0; i < arr.length; i++) {
+                    if (arr[i].id === id) { arr.splice(i + 1, 0, assignNewIds(JSON.parse(JSON.stringify(arr[i])))); return true; }
+                    if (arr[i].children && trv(arr[i].children)) return true;
+                }
+                return false;
+            };
+            if (trv(window.treeData)) renderUI();
+        }
+
+        function addRootItem() {
+            window.treeData.push({
+                id: 'r' + Date.now(),
+                name: '새 프로젝트',
+                type: 'project',
+                collapsed: false,
+                children: []
+            });
+            renderUI();
+        }
+
+        function addChild(pId) {
+            const p = getItemById(pId);
+            if (p) {
+                let type = 'item', name = '새 항목';
+                if (p.type === 'project') { type = 'group'; name = '새 폴더'; }
+                else if (p.type === 'group') { type = 'task'; name = '새 작업'; }
+                p.children.push({ id: 'c' + Date.now(), name, type, start: formatDateToYYYYMMDD(new Date()), duration: 5, status: '시작 전', children: [] });
+                p.collapsed = false; renderUI();
+            }
+        }
+
+        function toggleDarkMode() {
+            window.isDarkMode = !window.isDarkMode;
+            document.body.classList.toggle('dark-mode', window.isDarkMode);
+            document.getElementById('dark-mode-icon').innerHTML = window.isDarkMode 
+                ? '<path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-11.314l.707.707m11.314 11.314l.707.707M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"></path>'
+                : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+            renderUI();
+        }
+
+        // --- 6. Mermaid 데이터 생성 및 정밀 인덱스 매칭 렌더링 엔진 ---
+        function generateMermaidCode() {
+            let code = `gantt\n    dateFormat YYYY-MM-DD\n    excludes weekends\n`;
+            if (window.currentViewMode === 'week') code += `    axisFormat %m-%d\n    tickInterval 1week\n\n`;
+            else if (window.currentViewMode === 'month') code += `    axisFormat %Y-%m\n    tickInterval 1month\n\n`;
+            else code += `    axisFormat %m-%d\n    tickInterval 1day\n\n`;
+            
+            const statusMap = { '시작 전': '', '진행 중': 'active', '지연': 'crit', '지연진행': 'crit', '완료': 'done' };
+            let visibleRows = [], projectInfo = [];
+            
+            const { minD, maxD } = getProjectDateRange();
+            const globalStartStr = minD ? formatDateToYYYYMMDD(minD) : formatDateToYYYYMMDD(new Date());
+
+            // 강제로 차트 시작점을 전체 프로젝트의 최소일(또는 이번주 일요일)로 고정하기 위한 더미
+            const todayObj = new Date();
+            todayObj.setHours(0,0,0,0);
+            todayObj.setDate(todayObj.getDate() - todayObj.getDay());
+            const actualMinD = minD ? new Date(Math.min(minD.getTime(), todayObj.getTime())) : todayObj;
+            let paddingStartStr = formatDateToYYYYMMDD(actualMinD);
+
+            // 강제로 차트 끝점을 전체 프로젝트의 최대일(또는 오늘+7일)로 고정하기 위한 더미
+            const todayEndObj = new Date();
+            todayEndObj.setHours(0,0,0,0);
+            todayEndObj.setDate(todayEndObj.getDate() + 7);
+            const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
+            let paddingEndStr = formatDateToYYYYMMDD(actualMaxD);
+
+            function flatten(nodes, parentToCollapse = null, projectObj = null, pathContext = []) {
+                nodes.forEach((node, index) => {
+                    const isFirstInParent = (index === 0 && parentToCollapse !== null);
+
+                    if (node.type === 'project') {
+                        const currentP = { name: node.name, barIds: [] };
+                        if (!node.collapsed && node.children) flatten(node.children, null, currentP, []);
+                        
+                        if (currentP.barIds.length === 0) {
+                            const dummyId = 'dummy_' + node.id.replace(/[^a-zA-Z0-9]/g, '_');
+                            visibleRows.push({ node: { id: dummyId, type: 'dummy', originalId: dummyId, start: globalStartStr }});
+                            currentP.barIds.push(dummyId);
+                        }
+                        projectInfo.push(currentP);
+                    } 
+                    else if (node.type === 'group' || node.type === 'task') {
+                        let nMinD = null, nMaxD = null, allDone = true, hasItems = false;
+                        const findRange = (items) => items.forEach(i => {
+                            if (i.type === 'item') {
+                                hasItems = true; if (i.status !== '완료') allDone = false;
+                                if (i.start) {
+                                    const s = new Date(i.start); s.setHours(0, 0, 0, 0);
+                                    const d = parseInt(i.duration) || 0;
+                                    let e = new Date(s);
+                                    let add = 0;
+                                    while (add < d) {
+                                        if (e.getDay() !== 0 && e.getDay() !== 6) add++;
+                                        if (add < d) e.setDate(e.getDate() + 1);
+                                    }
+                                    if (!nMinD || s < nMinD) nMinD = s; if (!nMaxD || e > nMaxD) nMaxD = e;
+                                }
+                            }
+                            if (i.children) findRange(i.children);
+                        });
+                        findRange(node.children);
+
+                        const duration = (nMinD && nMaxD) ? getWorkingDaysCount(nMinD, nMaxD) : 1;
+                        const startStr = nMinD ? formatDateToYYYYMMDD(nMinD) : globalStartStr;
+
+                        const currentPath = [...pathContext, node.name];
+
+                        if (node.collapsed) {
+                            visibleRows.push({ 
+                                node: { 
+                                    id: node.id, 
+                                    type: 'summary', 
+                                    name: node.name, 
+                                    hierarchy: pathContext.join(' > '), 
+                                    start: startStr, 
+                                    duration: duration, 
+                                    status: (hasItems && allDone) ? '완료' : '진행 중', 
+                                    originalId: node.id 
+                                }, 
+                                isFirstChildOf: isFirstInParent ? parentToCollapse : null
+                            });
+                            if (projectObj) projectObj.barIds.push(node.id);
+                        } else {
+                            const spacerId = 'spacer_' + node.id.replace(/[^a-zA-Z0-9]/g, '_');
+                            visibleRows.push({ node: { id: spacerId, type: 'spacer', name: '.', originalId: spacerId, start: startStr }}); 
+                            if (projectObj) projectObj.barIds.push(spacerId);
+                            if (node.children) flatten(node.children, node.id, projectObj, currentPath);
+                        }
+                    } 
+                    else if (node.type === 'item') {
+                        visibleRows.push({
+                            node: { ...node, hierarchy: pathContext.join(' > '), originalId: node.id }, 
+                            isFirstChildOf: isFirstInParent ? parentToCollapse : null
+                        });
+                        if (projectObj) projectObj.barIds.push(node.id);
+                    }
+                });
+            }
+
+            flatten(window.treeData);
+
+            // 강제로 차트 시작점/끝점을 보장하기 위한 더미 삽입
+            if (projectInfo.length > 0) {
+                const globalPaddingId = 'dummy_global_padding';
+                visibleRows.push({ node: { id: globalPaddingId, type: 'dummy', originalId: globalPaddingId, start: paddingStartStr }});
+                projectInfo[0].barIds.unshift(globalPaddingId);
+                
+                const globalPaddingEndId = 'dummy_global_padding_end';
+                visibleRows.push({ node: { id: globalPaddingEndId, type: 'dummy', originalId: globalPaddingEndId, start: paddingEndStr }});
+                projectInfo[0].barIds.push(globalPaddingEndId);
+            }
+            
+            code += `    section Chart\n`; 
+            
+            if (visibleRows.length === 0) {
+                code += `        프로젝트에 작업이 없습니다 :active, empty_task, ${globalStartStr}, 1d\n`;
+            }
+
+            visibleRows.forEach((rowData, index) => {
+                const {node} = rowData;
+                rowData.seqId = 'uid_' + index + '_x'; 
+                
+                if (node.type === 'spacer' || node.type === 'dummy') {
+                    code += `        Pad :active, ${rowData.seqId}, ${node.start || globalStartStr}, 1d\n`; 
+                } else {
+                    let mS = statusMap[node.status] || '';
+                    let dummyName = (node.name || '').replace(/[:;,]/g, '-').trim();
+                    if (!dummyName) dummyName = '_';
+                    code += `        ${dummyName} :${mS ? mS + ', ' : ''}${rowData.seqId}, ${node.start || globalStartStr}, ${parseInt(node.duration)||1}d\n`;
+                }
+            });
+            return { code, projectInfo, visibleRows };
+        }
+
+        window.updateChart = async () => {
+            if (!mermaidContainer) return;
+            const savedScrollLeft = scrollViewport ? scrollViewport.scrollLeft : 0;
+            const { minD, maxD } = getProjectDateRange();
+            
+            const todayObj = new Date();
+            todayObj.setHours(0,0,0,0);
+            todayObj.setDate(todayObj.getDate() - todayObj.getDay());
+            
+            const todayEndObj = new Date();
+            todayEndObj.setHours(0,0,0,0);
+            todayEndObj.setDate(todayEndObj.getDate() + 7);
+            
+            const actualMinD = minD ? new Date(Math.min(minD.getTime(), todayObj.getTime())) : todayObj;
+            const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
+            let fixedWidth = actualMaxD ? (Math.ceil((actualMaxD - actualMinD) / 86400000) + 15) * DAY_WIDTH + LEFT_PADDING : 1200;
+            mermaidContainer.style.width = `${fixedWidth}px`;
+
+            mermaid.initialize({
+                startOnLoad: false, theme: window.isDarkMode ? 'dark' : 'base',
+                gantt: { barHeight: 30, topPadding: TOP_PADDING, leftPadding: LEFT_PADDING, gridLineStartPadding: 35, fontSize: 12, useWidth: fixedWidth, topAxis: true },
+                securityLevel: 'loose'
+            });
+
+            const { code, projectInfo, visibleRows } = generateMermaidCode();
+            
+            try {
+                const chartId = 'mermaid-svg-' + Date.now();
+                mermaidContainer.innerHTML = `<div id="${chartId}"></div>`;
+                const { svg } = await mermaid.render(chartId, code);
+                mermaidContainer.innerHTML = svg;
+                const svgEl = mermaidContainer.querySelector('svg'); if (!svgEl) return;
+                
+                svgEl.style.width = `${fixedWidth}px`; svgEl.setAttribute('width', fixedWidth);
+                svgEl.querySelectorAll('g[id^="axis-bottom"], .bottom-axis, .grid.bottom, [class*="axisIntervals"]:not([id*="top"])').forEach(el => el.remove());
+                
+                svgEl.querySelectorAll('text.taskText, text.taskTextOutsideRight, text.taskTextOutsideLeft, g.tasks text').forEach(t => t.remove());
+                
+                const barMap = {}; 
+                const allBars = Array.from(svgEl.querySelectorAll('rect.task, polygon.task'));
+                
+                visibleRows.forEach((rowData) => {
+                    const bar = allBars.find(el => (el.id || '').includes(rowData.seqId));
+                    if (!bar) return;
+
+                    const origId = rowData.node.originalId;
+                    barMap[origId] = bar; 
+
+                    const isDummy = rowData && (rowData.node.type === 'dummy' || rowData.node.type === 'spacer');
+                    if (isDummy) {
+                        bar.style.display = 'none';
+                        return;
+                    }
+
+                    bar.style.pointerEvents = 'all';
+
+                    if (rowData.node.type === 'item') { 
+                        bar.addEventListener('contextmenu', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openContextMenu(e, origId);
+                        });
+                        bar.style.cursor = 'context-menu';
+                    }
+                    
+                    bar.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        closeContextMenu();
+                        if (rowData.node.type === 'summary') {
+                            toggleCollapse(origId);
+                        } else if (rowData.isFirstChildOf) {
+                            toggleCollapse(rowData.isFirstChildOf);
+                        }
+                    });
+                    
+                    if (rowData.node.type === 'summary' || rowData.isFirstChildOf) {
+                        bar.style.cursor = 'pointer';
+                        if (rowData.isFirstChildOf) bar.setAttribute('title', "상위 접기");
+                    }
+
+                    const bx = parseFloat(bar.getAttribute('x')) || 0;
+                    const bw = parseFloat(bar.getAttribute('width')) || 0;
+                    const by = parseFloat(bar.getAttribute('y')) || 0;
+                    const bh = parseFloat(bar.getAttribute('height')) || 0;
+                    
+                    const hierarchyStr = rowData.node.hierarchy;
+                    const nodeName = rowData.node.name;
+
+                    if (rowData.node.type === 'summary') {
+                        const tText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        tText.setAttribute('x', (bx + bw / 2).toString());
+                        tText.setAttribute('y', (by + bh / 2 + 4).toString());
+                        tText.setAttribute('text-anchor', 'middle');
+                        tText.setAttribute('fill', '#ffffff');
+                        tText.style.fontWeight = '800'; tText.style.fontSize = '11px'; tText.style.pointerEvents = 'none';
+                        tText.textContent = hierarchyStr ? `${hierarchyStr} > ${nodeName}` : nodeName;
+                        svgEl.appendChild(tText);
+                    } else {
+                        if (hierarchyStr) {
+                            const innerText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                            innerText.setAttribute('x', (bx + bw / 2).toString());
+                            innerText.setAttribute('y', (by + bh / 2 + 4).toString());
+                            innerText.setAttribute('text-anchor', 'middle');
+                            innerText.setAttribute('fill', '#1e293b'); 
+                            innerText.style.fontWeight = '800'; innerText.style.fontSize = '10px'; innerText.style.opacity = '0.9'; innerText.style.pointerEvents = 'none';
+                            innerText.textContent = hierarchyStr;
+                            svgEl.appendChild(innerText);
+                        }
+                        const rightText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        rightText.setAttribute('x', (bx + bw + 10).toString());
+                        rightText.setAttribute('y', (by + bh / 2 + 4).toString());
+                        rightText.setAttribute('text-anchor', 'start');
+                        rightText.setAttribute('fill', window.isDarkMode ? '#cbd5e1' : '#1e293b');
+                        rightText.style.fontWeight = '700'; rightText.style.fontSize = '11px'; rightText.style.pointerEvents = 'none';
+                        rightText.textContent = nodeName;
+                        svgEl.appendChild(rightText);
+                    }
+
+                    if (rowData.node.status === '지연진행') {
+                        bar.style.fill = '#a3e635'; bar.style.stroke = '#84cc16';
+                    } else if (rowData.node.type === 'summary') {
+                        const isDone = bar.getAttribute('class') && bar.getAttribute('class').includes('done');
+                        let isGrp = false;
+                        const checkGrp = (arr) => arr.forEach(a => { if (a.id === origId && a.type === 'group') isGrp=true; if(a.children) checkGrp(a.children); });
+                        checkGrp(window.treeData);
+                        bar.style.fill = isDone ? '#22c55e' : (isGrp ? '#f59e0b' : '#6366f1');
+                        bar.style.stroke = isDone ? '#16a34a' : (isGrp ? '#d97706' : '#4f46e5');
+                    } else {
+                        const s = rowData.node.status;
+                        const colors = { '시작 전': '#cbd5e1', '진행 중': '#3b82f6', '지연': '#f87171', '완료': '#22c55e' };
+                        const strokes = { '시작 전': '#94a3b8', '진행 중': '#2563eb', '지연': '#ef4444', '완료': '#16a34a' };
+                        if (colors[s]) { bar.style.fill = colors[s]; bar.style.stroke = strokes[s]; }
+                    }
+                });
+
+                if (labelLayer) labelLayer.innerHTML = '';
+                const containerPadding = 24; 
+
+                const bgLayer = document.createElement('div');
+                bgLayer.style.position = 'absolute'; bgLayer.style.left = '0'; bgLayer.style.top = '0';
+                bgLayer.style.width = '150px'; bgLayer.style.height = `${mermaidContainer.offsetHeight}px`;
+                bgLayer.style.backgroundColor = window.isDarkMode ? '#1e293b' : '#ffffff';
+                bgLayer.style.borderRight = `1px solid ${window.isDarkMode ? '#475569' : '#cbd5e1'}`;
+                bgLayer.style.zIndex = '-1'; bgLayer.style.pointerEvents = 'auto';
+                labelLayer.appendChild(bgLayer);
+
+                projectInfo.forEach(p => {
+                    let minY = Infinity, maxY = -Infinity;
+                    p.barIds.forEach(origId => {
+                        const bar = barMap[origId];
+                        if (bar && bar.style.display !== 'none') {
+                            const y = parseFloat(bar.getAttribute('y')); 
+                            const h = parseFloat(bar.getAttribute('height'));
+                            if (!isNaN(y) && !isNaN(h)) {
+                                if (y < minY) minY = y; if (y + h > maxY) maxY = y + h;
+                            }
+                        }
+                    });
+                    if (minY !== Infinity) {
+                        const labelDiv = document.createElement('div');
+                        labelDiv.className = 'sticky-project-label';
+                        labelDiv.style.top = `${minY + containerPadding}px`; labelDiv.style.height = `${maxY - minY}px`;
+                        labelDiv.textContent = p.name; labelLayer.appendChild(labelDiv);
+                        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        line.setAttribute('x1', '0'); line.setAttribute('y1', maxY); line.setAttribute('x2', '100%'); line.setAttribute('y2', maxY);
+                        line.setAttribute('stroke', window.isDarkMode ? '#475569' : '#cbd5e1'); line.setAttribute('stroke-width', '1'); svgEl.appendChild(line);
+                    }
+                });
+
+                const inverseCtm = svgEl.getScreenCTM()?.inverse() || null;
+                if (inverseCtm) {
+                    const arrowStroke = window.isDarkMode ? '#22d3ee' : '#64748b';
+                    if (!svgEl.getElementById('arrowhead')) {
+                        const ds = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                        const mk = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+                        mk.setAttribute('id', 'arrowhead'); mk.setAttribute('viewBox', '0 0 10 10'); mk.setAttribute('refX', '9'); mk.setAttribute('refY', '5');
+                        mk.setAttribute('markerWidth', '6'); mk.setAttribute('markerHeight', '6'); mk.setAttribute('orient', 'auto-start-reverse');
+                        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z'); path.setAttribute('fill', arrowStroke); mk.appendChild(path);
+                        ds.appendChild(mk); svgEl.appendChild(ds);
+                    }
+                    let deps = [];
+                    const trvForDeps = (nodes) => nodes.forEach(n => {
+                        if (n && n.type === 'task' && n.children && !n.collapsed) {
+                            const items = n.children.filter(c => c.type === 'item');
+                            for (let i = 0; i < items.length - 1; i++) { 
+                                deps.push({ from: items[i].id, to: items[i+1].id }); 
+                            }
+                        }
+                        if (n && n.children && !n.collapsed) trvForDeps(n.children);
+                    });
+                    trvForDeps(window.treeData);
+                    deps.forEach(dep => {
+                        const rF_el = barMap[dep.from];
+                        const rT_el = barMap[dep.to];
+                        if (rF_el && rT_el && rF_el.style.display !== 'none' && rT_el.style.display !== 'none') {
+                            const rectF = rF_el.getBoundingClientRect(), rectT = rT_el.getBoundingClientRect();
+                            const pS = svgEl.createSVGPoint(); pS.x = rectF.right; pS.y = rectF.top + rectF.height / 2;
+                            const svgStart = pS.matrixTransform(inverseCtm);
+                            const pE = svgEl.createSVGPoint(); pE.x = rectT.left; pE.y = rectT.top + rectT.height / 2;
+                            const svgEnd = pE.matrixTransform(inverseCtm);
+                            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                            let dStr = (svgEnd.x >= svgStart.x + 15) ? `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}` : `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y + 12} L ${svgEnd.x - 10} ${svgStart.y + 12} L ${svgEnd.x - 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`;
+                            path.setAttribute('d', dStr); path.setAttribute('stroke', arrowStroke); path.setAttribute('stroke-width', '1.5'); path.setAttribute('fill', 'none'); path.setAttribute('marker-end', 'url(#arrowhead)');
+                            svgEl.appendChild(path);
+                        }
+                    });
+                }
+                
+                // 렌더링 후 기존 스크롤 유지 (중앙 정렬을 강제하지 않는 경우)
+                if (window.initialScrollDone && scrollViewport && !window.forceCenterDate) {
+                    scrollViewport.scrollLeft = savedScrollLeft;
+                }
+                
+                // 특정 날짜(오늘 또는 프로젝트 시작일)를 화면 중앙에 정렬
+                if (!window.initialScrollDone || window.forceCenterDate) {
+                    setTimeout(() => {
+                        // targetDateObj: 지정된 날짜가 있으면 그 날짜, 없으면 오늘
+                        const targetDateObj = window.forceCenterDate ? new Date(window.forceCenterDate) : new Date();
+                        targetDateObj.setHours(0,0,0,0);
+                        
+                        const todayObj = new Date();
+                        todayObj.setHours(0,0,0,0);
+                        todayObj.setDate(todayObj.getDate() - todayObj.getDay());
+                        
+                        const { minD, maxD } = getProjectDateRange();
+                        const actualMinD = minD ? new Date(Math.min(minD.getTime(), todayObj.getTime())) : todayObj;
+                        
+                        const todayEndObj = new Date();
+                        todayEndObj.setHours(0,0,0,0);
+                        todayEndObj.setDate(todayEndObj.getDate() + 7);
+                        const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
+                        
+                        const totalWorkDays = getWorkingDaysCount(actualMinD, actualMaxD);
+                        let pxPerDay = DAY_WIDTH;
+                        if (totalWorkDays > 0) {
+                            const fixedWidth = actualMaxD ? (Math.ceil((actualMaxD - actualMinD) / 86400000) + 15) * DAY_WIDTH + LEFT_PADDING : 1200;
+                            pxPerDay = (fixedWidth - LEFT_PADDING - 35) / totalWorkDays;
+                        }
+                        
+                        // 차트 시작점(actualMinD)부터 타겟 날짜까지의 작업일수
+                        const daysOffset = Math.max(0, getWorkingDaysCount(actualMinD, targetDateObj) - 1);
+                        
+                        // 타겟 날짜의 X 좌표 (SVG 내부 기준)
+                        const targetX = 35 + (daysOffset * pxPerDay) + LEFT_PADDING;
+                        
+                        // 화면 중앙에 오도록 scrollLeft 계산
+                        const viewportWidth = scrollViewport.clientWidth || 800;
+                        let targetScrollLeft = targetX - (LEFT_PADDING + viewportWidth) / 2;
+                        if (targetScrollLeft < 0) targetScrollLeft = 0;
+                        
+                        scrollViewport.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+                        
+                        window.initialScrollDone = true;
+                        window.forceCenterDate = null;
+                    }, 100);
+                }
+                
+            } catch (e) { 
+                console.error("Update fail", e); 
+                showToast("Mermaid 렌더링 오류: " + e.message, true);
+            }
+        };
+
+        window.onload = async () => {
+            treeContainer = document.getElementById('tree-container');
+            mermaidContainer = document.getElementById('mermaid-graph');
+            labelLayer = document.getElementById('fixed-label-layer');
+            scrollViewport = document.getElementById('chart-viewport');
+            statusNotification = document.getElementById('status-notification');
+            contextMenu = document.getElementById('custom-context-menu');
+
+            initEnvModalEvents();
+            
+            if (scrollViewport) {
+                scrollViewport.addEventListener('wheel', function(e) {
+                    let isHorizontal = false;
+                    let scrollAmount = 0;
+
+                    if (e.deltaX !== 0) {
+                        isHorizontal = true;
+                        scrollAmount = e.deltaX;
+                    } else if (e.shiftKey && e.deltaY !== 0) {
+                        isHorizontal = true;
+                        scrollAmount = e.deltaY;
+                    } else if (e.ctrlKey && e.deltaY !== 0) { 
+                        isHorizontal = true;
+                        scrollAmount = e.deltaY * 2; 
+                    }
+
+                    if (isHorizontal) {
+                        e.preventDefault();
+                        this.scrollLeft += scrollAmount;
+                    }
+                }, { passive: false });
+
+                // 마우스 드래그 앤 드롭으로 스크롤 이동
+                let isDraggingScroll = false;
+                let startX;
+                let initialScrollLeft;
+
+                scrollViewport.addEventListener('mousedown', (e) => {
+                    isDraggingScroll = true;
+                    scrollViewport.style.cursor = 'grabbing';
+                    startX = e.pageX - scrollViewport.offsetLeft;
+                    initialScrollLeft = scrollViewport.scrollLeft;
+                });
+                
+                scrollViewport.addEventListener('mouseleave', () => {
+                    if (isDraggingScroll) {
+                        isDraggingScroll = false;
+                        scrollViewport.style.cursor = 'default';
+                    }
+                });
+                
+                scrollViewport.addEventListener('mouseup', () => {
+                    if (isDraggingScroll) {
+                        isDraggingScroll = false;
+                        scrollViewport.style.cursor = 'default';
+                    }
+                });
+                
+                scrollViewport.addEventListener('mousemove', (e) => {
+                    if (!isDraggingScroll) return;
+                    e.preventDefault();
+                    const x = e.pageX - scrollViewport.offsetLeft;
+                    const walk = (x - startX) * 1.5; // 스크롤 속도
+                    scrollViewport.scrollLeft = initialScrollLeft - walk;
+                });
+            }
+
+            let localData = null;
+            let loadedHash = null;
+            try {
+                const saved = localStorage.getItem('gantt_default');
+                if (saved) localData = JSON.parse(saved);
+                loadedHash = localStorage.getItem('gantt_hash');
+            } catch (e) {}
+            
+            const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + 'default.json';
+            try {
+                const res = await fetch(jsonUrl + '?_t=' + Date.now(), { cache: 'no-store' });
+                if (res.status === 404) {
+                    try {
+                        localStorage.removeItem('gantt_default');
+                        localStorage.removeItem('gantt_hash');
+                    } catch (e) {}
+                    window.treeData = DEFAULT_SAMPLE_DATA;
+                } else if (!res.ok) {
+                    throw new Error('서버 오류');
+                } else {
+                    const fileData = await res.json();
+                    if (Array.isArray(fileData)) {
+                        const fileHash = JSON.stringify(fileData);
+                        if (!localData || loadedHash !== fileHash) {
+                            window.treeData = fileData;
+                            try {
+                                localStorage.setItem('gantt_hash', fileHash);
+                                localStorage.setItem('gantt_default', fileHash);
+                            } catch (e) {}
+                        } else {
+                            window.treeData = localData;
+                        }
+                    } else {
+                        window.treeData = DEFAULT_SAMPLE_DATA;
+                    }
+                }
+            } catch (err) {
+                window.treeData = localData ? localData : DEFAULT_SAMPLE_DATA;
+            }
+            
+            renderUI();
+        };
+
+        window.handleSaveToServer = async () => {
+            saveToLocal();
+            const dataStr = JSON.stringify(window.treeData);
+            try {
+                const res = await fetch('/api/save-gantt', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: dataStr
+                });
+                if (!res.ok) throw new Error('서버 오류');
+                try { localStorage.setItem('gantt_hash', dataStr); } catch (e) {}
+                showToast('✅ 서버에 저장되었습니다.');
+            } catch (err) {
+                console.error('서버 저장 실패:', err);
+                saveWBSFile('json');
+                showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
+            }
+        };
+
+        async function saveWBSFile(format = 'json') {
+            const now = new Date(); const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const dataStr = JSON.stringify(window.treeData, null, 2);
+            const content = format === 'js' ? `window.autoLoadedData = ${dataStr};` : dataStr;
+            const suggestedName = `gantt-${dateStr}.${format}`;
+            if ('showSaveFilePicker' in window) {
+                try { const h = await window.showSaveFilePicker({ suggestedName }); const w = await h.createWritable(); await w.write(content); await w.close(); return; } catch (e) {}
+            }
+            const blob = new Blob([content], { type: format === 'js' ? "application/javascript" : "application/json" });
+            const url = URL.createObjectURL(blob), link = document.createElement("a");
+            link.href = url; link.download = suggestedName; link.click(); URL.revokeObjectURL(url);
+        }
+        function triggerFileSelect() { document.getElementById('file-selector').click(); }
+        function readWBSFile(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => { try { const d = JSON.parse(e.target.result); if (Array.isArray(d)) { window.treeData = d; window.initialScrollDone = false; renderUI(); } } catch (err) {} };
+            reader.readAsText(file);
+            event.target.value = ''; 
+        }
+        function setViewMode(mode) {
+            window.currentViewMode = mode;
+            document.querySelectorAll('.view-btn').forEach(b => { b.classList.toggle('active', b.id === `view-${mode}`); b.classList.toggle('bg-white', b.id === `view-${mode}`); });
+            updateChart();
+        }
+        function downloadChartImage() {
+            const os = mermaidContainer.querySelector('svg'); if (!os) return;
+            const svg = os.cloneNode(true); const sd = new XMLSerializer().serializeToString(svg);
+            const cv = document.createElement("canvas"); const ct = cv.getContext("2d"); const img = new Image();
+            img.onload = () => {
+                cv.width = os.clientWidth * 2; cv.height = os.clientHeight * 2; ct.scale(2, 2);
+                ct.fillStyle = window.isDarkMode ? '#1e293b' : "white"; ct.fillRect(0, 0, os.clientWidth, os.clientHeight);
+                ct.drawImage(img, 0, 0); const ln = document.createElement("a"); ln.download = `Gantt_Export.png`; ln.href = cv.toDataURL(); ln.click();
+            };
+            img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(sd)));
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V&V Interactive Tracking Board</title>
+    <!-- Tailwind CSS (Offline Local) -->
+    <script src="./tailwind-cdn.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background-color: #f8fafc; }
+        @keyframes vv-spin { to { transform: rotate(360deg); } }
+        .vv-spin { animation: vv-spin 1s linear infinite; }
+        .table-container { height: calc(100vh - 220px); overflow: auto; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Status Colors */
+        .status-done { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .status-teal { background: #ccfbf1; color: #115e59; border-color: #99f6e4; }
+        .status-cond { background: #fef08a; color: #854d0e; border-color: #fde047; }
+        .status-wait { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+        .status-prog { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+        .status-plan { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+        .status-skip { background: #94a3b8; color: #f8fafc; border-color: #64748b; }
+        .status-none { background: #ffffff; color: #94a3b8; border-color: #e2e8f0; border-style: dashed; }
+
+        /* Reliability Colors */
+        .rel-none { background: #ffffff !important; color: #94a3b8 !important; border-color: #e2e8f0 !important; border-style: dashed !important; }
+        .rel-plan { background: #f1f5f9 !important; color: #475569 !important; border-color: #e2e8f0 !important; }
+        .rel-test { background: #dbeafe !important; color: #1e40af !important; border-color: #bfdbfe !important; }
+        .rel-test_done { background: #cffafe !important; color: #155e75 !important; border-color: #a5f3fc !important; }
+        .rel-review { background: #ffedd5 !important; color: #c2410c !important; border-color: #fed7aa !important; }
+        .rel-result { background: #ccfbf1 !important; color: #115e59 !important; border-color: #99f6e4 !important; }
+        .rel-report { background: #dcfce7 !important; color: #166534 !important; border-color: #bbf7d0 !important; }
+        .rel-done { background: #16a34a !important; color: #ffffff !important; border-color: #15803d !important; }
+        .rel-skip { background: #94a3b8 !important; color: #f8fafc !important; border-color: #64748b !important; }
+
+        /* Sticky Column Styles */
+        .sticky-col-1 { position: sticky; left: 0; z-index: 30; }
+        .sticky-col-2 { position: sticky; left: 48px; z-index: 30; } 
+        thead th.sticky-col-1, thead th.sticky-col-2 { z-index: 45; }
+
+        /* Editing enhancements */
+        .header-edit-input { color: #1e293b; background: white; border: 1px solid #3b82f6; border-radius: 2px; padding: 0 4px; font-size: inherit; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased overflow-hidden flex flex-col h-screen">
+
+    <!-- Header Section -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 flex-shrink-0 shadow-sm z-10">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 flex items-center">
+                    <button id="btn-save-server" onclick="saveToServer()" class="hover:scale-110 active:scale-95 transition-all outline-none flex items-center justify-center p-0 bg-transparent border-none cursor-pointer mr-2" title="서버에 저장">
+                        <svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18" /><polyline points="14,24 20,30 34,16" /></svg>
+                    </button>
+                    V&V Interactive Tracking Board
+                </h1>
+                <p class="text-sm text-slate-500 mt-1">그룹 및 항목 동적 편집 & JSON 저장/불러오기 지원</p>
+            </div>
+            <div class="flex gap-3">
+                <button id="btn-reset" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-sm font-medium border border-slate-300 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg> 초기화
+                </button>
+                <button id="btn-add-group" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-sm font-medium border border-slate-300 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> 그룹 추가
+                </button>
+                <button id="btn-open-rel" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-md text-sm font-medium shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg> 신뢰성
+                </button>
+                <button id="btn-open-sch" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-sm font-medium shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> 일정
+                </button>
+                <!-- 파일 입력: csv, js, json 모두 허용 -->
+                <input type="file" id="fileInput" accept=".csv, .js, .json" class="hidden">
+                <button id="btn-import" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-sm font-medium shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> 불러오기
+                </button>
+                <!-- 파일로 저장 버튼 -->
+                <button id="btn-export-json" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium shadow-sm flex items-center gap-1.5" title="로컬 PC에 .json 파일로 다운로드">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 저장
+                </button>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-4 gap-4">
+            <div class="bg-white border border-slate-200 rounded-lg p-3 flex items-center shadow-sm">
+                <div class="p-3 bg-blue-100 text-blue-600 rounded-md mr-4"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>
+                <div><p class="text-sm text-slate-500 font-medium">총 관리 모듈</p><p class="text-2xl font-bold text-slate-800" id="kpi-total">0</p></div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-lg p-3 flex items-center shadow-sm">
+                <div class="p-3 bg-red-100 text-red-600 rounded-md mr-4"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+                <div><p class="text-sm text-slate-500 font-medium">지연 발생 (Active)</p><p class="text-2xl font-bold text-red-600" id="kpi-delayed">0</p></div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-lg p-3 flex items-center shadow-sm">
+                <div class="p-3 bg-orange-100 text-orange-600 rounded-md mr-4"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg></div>
+                <div><p class="text-sm text-slate-500 font-medium">검토 대기 (병목)</p><p class="text-2xl font-bold text-orange-600" id="kpi-bottleneck">0</p></div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-lg p-3 flex items-center shadow-sm">
+                <div class="p-3 bg-green-100 text-green-600 rounded-md mr-4"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg></div>
+                <div><p class="text-sm text-slate-500 font-medium">완료 항목 (Items)</p><p class="text-2xl font-bold text-green-600" id="kpi-completed">0 / 0</p></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Table Area -->
+    <main class="flex-grow p-6 overflow-hidden bg-slate-50">
+        <div class="bg-white border border-slate-200 rounded-xl shadow-md table-container">
+            <table id="main-table" class="w-full text-sm text-left whitespace-nowrap border-separate border-spacing-0">
+                <thead id="table-head" class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-40 shadow-sm text-center"></thead>
+                <tbody id="table-body" class="divide-y divide-slate-200"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Reliability Modal -->
+    <div id="reliabilityModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-[90vw] h-[85vh] flex flex-col overflow-hidden border border-slate-300">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <div><h2 class="text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="w-5 h-5 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>신뢰성 시험 상태 일괄 설정</h2></div>
+                <button id="btn-close-rel" class="text-slate-400 hover:text-red-500 transition-colors p-1"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <div class="flex-grow p-4 overflow-auto bg-slate-100/50">
+                <table id="reliability-table" class="w-full text-sm text-left whitespace-nowrap bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden">
+                    <thead class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm text-center">
+                        <tr><th class="px-3 py-3 border-b border-r w-12 text-center">NO</th><th class="px-3 py-3 border-b border-r w-48 font-bold sticky left-0 bg-slate-100 z-20 shadow-[inset_-1px_0_0_#e2e8f0]">모델명</th><th class="px-3 py-3 border-b border-r text-center bg-teal-50/50">정적 시험</th><th class="px-3 py-3 border-b border-r text-center bg-sky-50/50">동적 단위</th><th class="px-3 py-3 border-b border-r text-center bg-sky-50/50">동적 통합</th><th class="px-3 py-3 border-b text-center bg-sky-50/50">동적 시스템</th></tr>
+                    </thead>
+                    <tbody id="reliability-modal-body" class="divide-y divide-slate-200"></tbody>
+                </table>
+            </div>
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
+                <button id="btn-export-rel-html" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md font-medium shadow-sm flex items-center gap-1.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg> HTML로 저장</button>
+                <button id="btn-close-rel-btm" class="px-5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-md font-medium shadow-sm">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Modal -->
+    <div id="scheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-[95vw] h-[90vh] flex flex-col overflow-hidden border border-slate-300">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <div><h2 class="text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>목표일 설정</h2></div>
+                <button id="btn-close-sch" class="text-slate-400 hover:text-red-500 transition-colors p-1"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <div class="flex-grow p-4 overflow-auto bg-slate-100/50">
+                <table class="w-full text-sm text-left whitespace-nowrap bg-white border border-slate-200 shadow-sm border-separate border-spacing-0">
+                    <thead id="sch-thead" class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-20 shadow-sm text-center"></thead>
+                    <tbody id="schedule-modal-body" class="divide-y divide-slate-200"></tbody>
+                </table>
+            </div>
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
+                <button id="btn-close-sch-btm" class="px-5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-md font-medium transition-colors shadow-sm">취소</button>
+                <button id="btn-save-schedule" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md font-medium shadow-sm">일정 반영</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Globals & Config ---
+        const COMPLETED_TOTAL_OFFSET = 5; 
+        const DONE_OFFSET = 2; // IOM 통합 문서 추가          
+
+        const STATUS_OPTIONS = { 'done': '완료', 'teal': '가검토 완료', 'cond': '조건부 완료', 'wait': '검토 대기', 'prog': '진행/작성 중', 'plan': '검토 예정', 'skip': '제외', 'none': '-' };
+        
+        let headerGroups = [
+            { id: 'g_spec', title: '명세서 현황', color: 'bg-blue-50', cols: [{key: 'srs', label: 'SRS 현황'}, {key: 'sds', label: 'SDS 현황'}, {key: 'sis', label: 'SIS 현황'}] },
+            { id: 'g_verif', title: '검증 보고서 현황', color: 'bg-emerald-50', cols: [{key: 'rvv', label: 'RVV 현황'}, {key: 'dvv', label: 'DVV 현황'}, {key: 'ivv', label: 'IVV 현황'}, {key: 'str', label: 'STR'}] },
+            { id: 'g_sdoe', title: 'SDOE 보고서 현황', color: 'bg-purple-50', cols: [{key: 'rcv', label: 'RCV 현황'}, {key: 'dcv', label: 'DCV 현황'}, {key: 'icv', label: 'ICV 현황'}, {key: 'ncv', label: 'NCV 현황'}] },
+            { id: 'g_dut', title: '동적 단위 시험', color: 'bg-rose-50', cols: [{key: 'dut_p', label: 'TGC'}, {key: 'dut_d', label: 'TPC'}, {key: 'dut_r', label: 'TRC'}] },
+            { id: 'g_dit', title: '동적 통합 시험', color: 'bg-orange-50', cols: [{key: 'dit_p', label: 'TGI'}, {key: 'dit_d', label: 'TPI'}, {key: 'dit_r', label: 'TRI'}] },
+            { id: 'g_dst', title: '동적 시스템 시험', color: 'bg-cyan-50', cols: [{key: 'dst_p', label: 'TGS'}, {key: 'dst_d', label: 'TPS'}, {key: 'dst_r', label: 'TRS'}] }
+        ];
+
+        const REL_OPTIONS = { 'none': '-', 'plan': '계획서 단계', 'test': '테스트 단계', 'test_done': '테스트완료', 'review': '검토 단계', 'result': '절차서 단계', 'report': '보고서 단계', 'done': '완료', 'skip': '제외' };
+        const BASE_MODULES = ["SCC-CP", "SCC-BM", "SCC-NC", "NNSM", "OWCRX", "SCC-AI", "SCC-DI", "SCC-PI", "SCC-RT", "SCC-TC", "SCC-HC", "SCC-AO", "SCC-DO", "SCC-RO", "SCC-DM", "EWS Sys Build", "EWS Logic2HMI", "EWS SystemUP", "EWS Agent", "EWS Logic DL", "Server Agent", "OIS Agent", "SOE 모듈"];
+        
+        const REVIEWER_COLORS = [
+            'bg-blue-100 text-blue-800 border-blue-200',
+            'bg-emerald-100 text-emerald-800 border-emerald-200',
+            'bg-purple-100 text-purple-800 border-purple-200',
+            'bg-amber-100 text-amber-800 border-amber-200',
+            'bg-orange-200 text-orange-900 border-orange-300', 
+            'bg-indigo-100 text-indigo-800 border-indigo-200',
+            'bg-teal-100 text-teal-800 border-teal-200',
+            'bg-orange-100 text-orange-800 border-orange-200', 
+            'bg-cyan-100 text-cyan-800 border-cyan-200',
+            'bg-lime-100 text-lime-800 border-lime-200'        
+        ];
+
+        let moduleData = [];
+
+        const dom = {
+            tableHead: document.getElementById('table-head'),
+            tableBody: document.getElementById('table-body'),
+            kpiTotal: document.getElementById('kpi-total'),
+            kpiDelayed: document.getElementById('kpi-delayed'),
+            kpiBottleneck: document.getElementById('kpi-bottleneck'),
+            kpiCompleted: document.getElementById('kpi-completed'),
+            fileInput: document.getElementById('fileInput'),
+            relModal: document.getElementById('reliabilityModal'),
+            relModalBody: document.getElementById('reliability-modal-body'),
+            schModal: document.getElementById('scheduleModal'),
+            schModalBody: document.getElementById('schedule-modal-body'),
+            schThead: document.getElementById('sch-thead')
+        };
+
+        const formatDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        
+        function getWorkingDays(s, e) {
+            let count = 0, cur = new Date(s); cur.setHours(0,0,0,0);
+            let end = new Date(e); end.setHours(0,0,0,0);
+            if (isNaN(cur) || isNaN(end)) return '';
+            let step = cur > end ? -1 : 1;
+            while (cur.getTime() !== end.getTime()) {
+                cur.setDate(cur.getDate() + step);
+                if (cur.getDay() !== 0 && cur.getDay() !== 6) count += step;
+            }
+            return count;
+        }
+
+        function addWorkingDays(s, days) {
+            let d = new Date(s); d.setHours(0,0,0,0);
+            let added = 0, step = days > 0 ? 1 : -1, abs = Math.abs(days);
+            while(added < abs) {
+                d.setDate(d.getDate() + step);
+                if(d.getDay() !== 0 && d.getDay() !== 6) added++;
+            }
+            return d;
+        }
+
+        function getReviewerColorClass(name) {
+            if (!name || name === '-') return 'bg-slate-100 text-slate-500 border-slate-200 border-dashed';
+            let hash = 0;
+            for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+            const index = Math.abs(hash) % REVIEWER_COLORS.length;
+            return REVIEWER_COLORS[index] + ' border-solid shadow-sm';
+        }
+
+        function showToast(message, isError = false) {
+            const old = document.getElementById('_saveToast');
+            if (old) old.remove();
+            const toast = document.createElement('div');
+            toast.id = '_saveToast';
+            toast.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999999;padding:12px 20px;border-radius:10px;font-size:0.9rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,0.18);pointer-events:none;transition:opacity 0.4s;opacity:1;' + (isError ? 'background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;' : 'background:#f0fdf4;color:#166534;border:1px solid #86efac;');
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => { if (toast.parentNode) toast.remove(); }, 400); }, 2500);
+        }
+
+        function showConfirmModal(title, message, isDanger = true) {
+            return new Promise((resolve) => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:9999999;background:rgba(15,23,42,0.5);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                const box = document.createElement('div');
+                box.style.cssText = 'background:#fff;border-radius:14px;width:100%;max-width:380px;padding:20px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);border:1px solid #e2e8f0;';
+                const safeTitle = String(title || '').replace(/</g, '&lt;');
+                const safeMsg = String(message || '').replace(/</g, '&lt;');
+                box.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:0;">${safeTitle}</h3>
+                        <button type="button" data-action="cancel" style="background:none;border:none;font-size:18px;line-height:1;color:#94a3b8;cursor:pointer;padding:2px 6px;">&times;</button>
+                    </div>
+                    <p style="font-size:13px;color:#475569;margin:0 0 16px 0;white-space:pre-line;">${safeMsg}</p>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" data-action="cancel" style="padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:12px;font-weight:600;cursor:pointer;">취소</button>
+                        <button type="button" data-action="ok" style="padding:7px 14px;border-radius:8px;border:none;background:${isDanger ? '#ef4444' : '#3b82f6'};color:#fff;font-size:12px;font-weight:600;cursor:pointer;">확인</button>
+                    </div>
+                `;
+                overlay.appendChild(box);
+                document.body.appendChild(overlay);
+                const done = (v) => { overlay.remove(); resolve(v); };
+                box.querySelectorAll('[data-action="cancel"]').forEach(b => b.onclick = () => done(false));
+                box.querySelector('[data-action="ok"]').onclick = () => done(true);
+                overlay.onclick = (e) => { if (e.target === overlay) done(false); };
+            });
+        }
+
+        function initDefaultModules() {
+            moduleData = BASE_MODULES.map((name, index) => {
+                const mod = { id: index + 1, name, reviewer: "", rel: { staticTest: 'none', dynamicUnit: 'none', dynamicIntegration: 'none', dynamicSystem: 'none' } };
+                ensureModulePhases(mod);
+                return mod;
+            });
+        }
+
+        async function initializeApp() {
+            let localData = null;
+            let loadedHash = null;
+            try {
+                const saved = localStorage.getItem('vv_data');
+                if (saved) localData = JSON.parse(saved);
+                loadedHash = localStorage.getItem('vv_hash');
+            } catch (e) {}
+
+            const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + 'default_vv.json';
+            try {
+                const res = await fetch(jsonUrl + '?_t=' + Date.now(), { cache: 'no-store' });
+                if (res.status === 404) {
+                    try {
+                        localStorage.removeItem('vv_data');
+                        localStorage.removeItem('vv_hash');
+                    } catch (e) {}
+                    initDefaultModules();
+                } else if (!res.ok) {
+                    throw new Error('Fetch failed: ' + res.status);
+                } else {
+                    const serverObj = await res.json();
+                    const fileHash = JSON.stringify(serverObj);
+                    let useData = serverObj;
+                    if (!localData || loadedHash !== fileHash) {
+                        try {
+                            localStorage.setItem('vv_hash', fileHash);
+                            localStorage.setItem('vv_data', fileHash);
+                        } catch (e) {}
+                    } else {
+                        useData = localData;
+                    }
+                    if (useData.moduleData) moduleData = useData.moduleData;
+                    if (useData.headerGroups) headerGroups = useData.headerGroups;
+                }
+            } catch (err) {
+                if (localData) {
+                    if (localData.moduleData) moduleData = localData.moduleData;
+                    if (localData.headerGroups) headerGroups = localData.headerGroups;
+                } else {
+                    initDefaultModules();
+                }
+            }
+
+            ensureAllPhasesExist();
+            recalculateDDays();
+            moduleData.forEach((_, idx) => syncReliability(idx));
+            renderAll();
+            bindEvents();
+        }
+
+        function ensureAllPhasesExist() { moduleData.forEach(ensureModulePhases); }
+
+        function ensureModulePhases(mod) {
+            headerGroups.forEach(g => {
+                g.cols.forEach(c => {
+                    if (!mod[c.key]) mod[c.key] = { st: 'none', d: '' };
+                });
+            });
+        }
+
+        function saveData() { 
+            try { localStorage.setItem('vv_data', JSON.stringify({ moduleData, headerGroups })); } 
+            catch (e) { console.error('LocalStorage save failed', e); }
+        }
+
+        // 로드 혹은 파일 로더를 통해 데이터 유입 시 목표일을 기준으로 D-Day 필드를 재계산
+        function recalculateDDays() {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            moduleData.forEach(mod => {
+                headerGroups.forEach(g => {
+                    g.cols.forEach(c => {
+                        const cell = mod[c.key];
+                        if (cell && cell.date) {
+                            cell.d = getWorkingDays(today, new Date(cell.date));
+                        }
+                    });
+                });
+            });
+        }
+
+        function syncReliability(index) {
+            const mod = moduleData[index];
+            if (!mod.rel) mod.rel = { staticTest: 'none', dynamicUnit: 'none', dynamicIntegration: 'none', dynamicSystem: 'none' };
+            
+            const syncMap = [
+                {k:'dynamicUnit', p:'dut_p', d:'dut_d', r:'dut_r'}, 
+                {k:'dynamicIntegration', p:'dit_p', d:'dit_d', r:'dit_r'}, 
+                {k:'dynamicSystem', p:'dst_p', d:'dst_d', r:'dst_r'}
+            ];
+            
+            syncMap.forEach(m => {
+                const currentRel = mod.rel[m.k];
+                if (currentRel === 'skip') return;
+
+                const stP = mod[m.p]?.st || 'none';
+                const stD = mod[m.d]?.st || 'none';
+                const stR = mod[m.r]?.st || 'none';
+
+                const isPActive = stP !== 'none' && stP !== 'skip';
+                const isDActive = stD !== 'none' && stD !== 'skip';
+                const isRActive = stR !== 'none' && stR !== 'skip';
+
+                if (stP === 'done' && stD === 'done' && stR === 'done') {
+                    mod.rel[m.k] = 'done';
+                } else if (isRActive) {
+                    mod.rel[m.k] = 'report';
+                } else if (isDActive) {
+                    mod.rel[m.k] = 'result';
+                } else if (isPActive) {
+                    mod.rel[m.k] = 'plan';
+                } else {
+                    if (!['test', 'test_done', 'review', 'skip'].includes(currentRel)) {
+                        mod.rel[m.k] = 'none';
+                    }
+                }
+            });
+            if (mod.str && mod.str.st === 'done') mod.rel.staticTest = 'report';
+        }
+
+        function updateKPIs() {
+            let delayed = 0, bottlenecks = 0, doneItems = 0, skipItems = 0, totalItemCount = 0;
+            moduleData.forEach(mod => {
+                headerGroups.forEach(g => {
+                    g.cols.forEach(c => {
+                        const cell = mod[c.key] || { st: 'none', d: '' };
+                        totalItemCount++;
+                        
+                        // 완료, 가검토 완료, 조건부 완료 상태 판단
+                        const isCompleted = ['done', 'teal', 'cond'].includes(cell.st);
+                        
+                        // D-Day가 0 미만인 지연 건수 판단 시 완료된 사항은 제외 적용
+                        if (cell.d < 0 && cell.st !== 'skip' && !isCompleted) delayed++;
+                        if (cell.st === 'wait') bottlenecks++;
+                        if (cell.st === 'done' || cell.st === 'cond' || cell.st === 'teal') doneItems++;
+                        if (cell.st === 'skip') skipItems++;
+                    });
+                });
+            });
+            const validTotalItems = totalItemCount - skipItems;
+            dom.kpiTotal.innerText = moduleData.length;
+            dom.kpiDelayed.innerText = delayed;
+            dom.kpiBottleneck.innerText = bottlenecks;
+            dom.kpiCompleted.innerText = `${doneItems + DONE_OFFSET} / ${validTotalItems + COMPLETED_TOTAL_OFFSET}`;
+        }
+
+        function renderHeader() {
+            let row1 = `<tr>
+                <th scope="col" rowspan="2" class="px-4 py-3 border-b border-slate-200 border-r w-12 text-center bg-slate-100 sticky-col-1 shadow-[inset_-1px_0_0_#e2e8f0]">No.</th>
+                <th scope="col" rowspan="2" class="px-4 py-3 border-b border-slate-200 border-r w-56 font-bold text-slate-900 bg-slate-100 sticky-col-2 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">모듈명 (Module) & 담당자</th>`;
+            let row2 = `<tr class="bg-slate-50">`;
+
+            headerGroups.forEach(group => {
+                row1 += `
+                <th scope="col" colspan="${group.cols.length}" class="px-4 py-2 border-b border-slate-200 border-r ${group.color} group/header">
+                    <div class="flex items-center justify-center gap-2 relative">
+                        <button class="btn-del-group text-red-400 opacity-0 group-hover/header:opacity-100 transition-opacity hover:text-red-600 flex items-center" data-id="${group.id}" title="그룹 삭제">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                        </button>
+                        <span class="group-title cursor-pointer hover:bg-white/50 px-1 rounded transition-colors" data-id="${group.id}">${group.title}</span>
+                        <input type="text" class="header-input hidden header-edit-input w-32" value="${group.title}" data-id="${group.id}">
+                        <button class="btn-add-col text-blue-500 opacity-0 group-hover/header:opacity-100 transition-opacity hover:text-blue-700 flex items-center" data-id="${group.id}" title="항목 추가">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                        </button>
+                    </div>
+                </th>`;
+                group.cols.forEach((col, idx) => {
+                    const rbClass = (idx === group.cols.length - 1) ? 'border-r-4 border-r-slate-300' : 'border-r border-slate-200';
+                    row2 += `
+                    <th class="px-2 py-2 border-b ${rbClass} ${group.color}/50 group/col relative min-w-[80px]">
+                        <div class="flex items-center justify-center gap-1">
+                            <span class="col-label cursor-pointer hover:bg-white/50 px-1 rounded transition-colors" data-gid="${group.id}" data-key="${col.key}">${col.label}</span>
+                            <input type="text" class="col-input hidden header-edit-input w-20" value="${col.label}" data-gid="${group.id}" data-key="${col.key}">
+                            <button class="btn-del-col text-red-400 opacity-0 group-hover/col:opacity-100 transition-opacity flex items-center" data-gid="${group.id}" data-key="${col.key}" title="항목 삭제">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                            </button>
+                        </div>
+                    </th>`;
+                });
+            });
+            row1 += `</tr>`; row2 += `</tr>`;
+            dom.tableHead.innerHTML = row1 + row2;
+        }
+
+        function renderTable() {
+            const frag = document.createDocumentFragment();
+            moduleData.forEach((mod, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.dataset.index = index;
+                let phaseHtml = '';
+                headerGroups.forEach(group => {
+                    group.cols.forEach((col, idx) => {
+                        const cell = mod[col.key] || { st: 'none', d: '' };
+                        const isCompleted = ['done', 'teal', 'cond'].includes(cell.st);
+                        // 완료된 경우에는 D-Day 글자 색상을 빨간색이 아닌 파란색으로 표현
+                        const dColor = (cell.d < 0 && cell.st !== 'skip' && !isCompleted) ? 'text-red-600 font-bold bg-red-50' : 'text-blue-600';
+                        const rbClass = (idx === group.cols.length - 1) ? 'border-r-4 border-r-slate-300' : 'border-r border-slate-200';
+                        
+                        let opts = '';
+                        for (let k in STATUS_OPTIONS) opts += `<option value="${k}" ${cell.st === k ? 'selected' : ''}>${STATUS_OPTIONS[k]}</option>`;
+
+                        phaseHtml += `<td class="px-2 py-2 border-b ${rbClass} text-center">
+                            <div class="flex flex-col gap-1">
+                                <select class="status-select w-full text-[11px] font-bold rounded px-1 py-0.5 border outline-none status-${cell.st}" data-key="${col.key}">${opts}</select>
+                                <div class="flex items-center justify-center text-[10px]"><span class="text-slate-400 mr-1">D</span><input type="number" class="d-day-input w-10 text-center border-b border-slate-300 outline-none bg-transparent ${dColor}" value="${cell.d}" data-key="${col.key}"></div>
+                            </div>
+                        </td>`;
+                    });
+                });
+                const revName = (mod.reviewer && mod.reviewer.trim() !== '') ? mod.reviewer : '-';
+                const revColor = getReviewerColorClass(revName);
+                tr.innerHTML = `<td class="px-4 py-3 border-b border-slate-200 border-r text-center text-slate-500 font-medium bg-white sticky-col-1 shadow-[inset_-1px_0_0_#e2e8f0]">${index + 1}</td>
+                    <td class="px-4 py-3 border-b border-slate-200 border-r bg-white sticky-col-2 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] group">
+                        <div class="flex justify-between items-center w-full">
+                            <div class="flex items-center w-full overflow-hidden">
+                                <span class="module-name-label cursor-pointer hover:text-blue-600 font-bold text-slate-800 truncate">${mod.name}</span>
+                                <input type="text" class="module-name-input hidden w-32 border border-blue-400 rounded px-1 text-sm outline-none font-bold" value="${mod.name}">
+                            </div>
+                            <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 text-slate-400 ml-1">
+                                <button class="btn-move-up hover:text-slate-600" title="위로"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button>
+                                <button class="btn-move-down hover:text-slate-600" title="아래로"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                                <button class="btn-add-mod hover:text-blue-600" title="추가"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+                                <button class="btn-del-mod hover:text-red-500" title="삭제"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+                            </div>
+                        </div>
+                        <div class="mt-1.5 flex items-center">
+                            <svg class="w-3 h-3 text-slate-400 mr-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span class="reviewer-label cursor-pointer px-1.5 py-0.5 rounded border text-[10px] font-semibold ${revColor}">${revName}</span>
+                            <input type="text" class="reviewer-input hidden w-20 border border-blue-400 rounded px-1 outline-none text-[11px]" value="${mod.reviewer || ''}">
+                        </div>
+                    </td>${phaseHtml}`;
+                frag.appendChild(tr);
+            });
+            dom.tableBody.innerHTML = ''; dom.tableBody.appendChild(frag);
+            updateKPIs();
+        }
+
+        function renderAll() { renderHeader(); renderTable(); }
+
+        // --- Export Functions ---
+        function exportReliabilityHTML() {
+            const table = document.getElementById('reliability-table').cloneNode(true);
+            table.querySelectorAll('select').forEach(sel => {
+                const span = document.createElement('span'); span.innerText = sel.options[sel.selectedIndex].text;
+                const val = sel.value;
+                const styles = { 'none': 'background:#ffffff; color:#94a3b8; border:1px dashed #e2e8f0;', 'plan': 'background:#f1f5f9; color:#475569; border:1px solid #e2e8f0;', 'test': 'background:#dbeafe; color:#1e40af; border:1px solid #bfdbfe;', 'test_done': 'background:#cffafe; color:#155e75; border:1px solid #a5f3fc;', 'review': 'background:#ffedd5; color:#c2410c; border:1px solid #fed7aa;', 'result': 'background:#ccfbf1; color:#115e59; border:1px solid #99f6e4;', 'report': 'background:#dcfce7; color:#166534; border:1px solid #bbf7d0;', 'done': 'background:#16a34a; color:#ffffff; border:1px solid #15803d;', 'skip': 'background:#94a3b8; color:#f8fafc; border:1px solid #64748b;' };
+                span.style.cssText = `display:inline-block; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:bold; ${styles[val] || ''}`;
+                sel.replaceWith(span);
+            });
+            const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>V&V 신뢰성 현황</title><style>body{font-family:sans-serif;padding:40px;background:#f8fafc;}table{width:100%;border-collapse:collapse;background:white;border:1px solid #e2e8f0;}th{background:#f1f5f9;padding:12px;border:1px solid #e2e8f0;}td{border:1px solid #e2e8f0;padding:10px;text-align:center;}</style></head><body><h1>신뢰성 시험 현황 보고서</h1>${table.outerHTML}</body></html>`;
+            const blob = new Blob([html], { type: 'text/html' });
+            const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `Reliability_Report_${formatDate(new Date())}.html`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+
+        // 저장 기능 1: 서버에 저장 (API)
+        async function saveToServer() {
+            const btn = document.getElementById('btn-save-server');
+            const originalHtml = btn.innerHTML;
+            try {
+                saveData();
+                btn.innerHTML = '<svg class="w-8 h-8 vv-spin text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+                const dataStr = JSON.stringify({ moduleData, headerGroups });
+                const res = await fetch('/api/save-vv', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: dataStr
+                });
+                
+                if (!res.ok) throw new Error('서버 응답 오류: ' + res.status);
+                try {
+                    localStorage.setItem('vv_hash', dataStr);
+                    localStorage.setItem('vv_data', dataStr);
+                } catch (e) {}
+                showToast('✅ 서버에 성공적으로 저장되었습니다. (default_vv.json)');
+                btn.innerHTML = originalHtml;
+            } catch (err) {
+                console.error('서버 저장 실패:', err);
+                showToast('⚠️ 서버 저장 실패: ' + err.message, true);
+                btn.innerHTML = '<svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18" /><polyline points="14,24 20,30 34,16" /></svg>';
+            }
+        }
+
+        // 저장 기능 2: JSON 형식 파일로 다운로드 (다른이름으로 저장)
+        function exportJSON() {
+            const exportData = {
+                headerGroups: headerGroups,
+                moduleData: moduleData,
+                exportDate: new Date().toISOString(),
+                config: {
+                    COMPLETED_TOTAL_OFFSET: COMPLETED_TOTAL_OFFSET,
+                    DONE_OFFSET: DONE_OFFSET
+                }
+            };
+            const jsonContent = JSON.stringify(exportData, null, 4);
+            const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `v_v_${formatDate(new Date())}.json`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+
+        function exportDefaultJS() {
+            const jsContent = `// Baseline Data\nwindow.default_vv_data = ${JSON.stringify(moduleData, null, 4)};\nwindow.header_groups = ${JSON.stringify(headerGroups, null, 4)};`;
+            const blob = new Blob([jsContent], { type: "text/javascript;charset=utf-8" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob); link.download = "default_vv.js";
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+
+        // --- File Import Logic (CSV, JS, JSON) ---
+        function handleFileImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const extension = file.name.split('.').pop().toLowerCase();
+            const reader = new FileReader();
+
+            reader.onload = function(ev) {
+                const content = ev.target.result;
+                if (extension === 'json') {
+                    try {
+                        const data = JSON.parse(content);
+                        if (data.headerGroups) headerGroups = data.headerGroups;
+                        if (data.moduleData) moduleData = data.moduleData;
+                        showToast('.json 데이터를 성공적으로 불러왔습니다.');
+                    } catch (err) {
+                        showToast('.json 파일 파싱 중 오류가 발생했습니다.', true);
+                    }
+                } else if (extension === 'js') {
+                    try {
+                        const dataMatch = content.match(/window\.default_vv_data\s*=\s*(\[[\s\S]*?\]);/);
+                        const headerMatch = content.match(/window\.header_groups\s*=\s*(\[[\s\S]*?\]);/);
+                        if (dataMatch) moduleData = JSON.parse(dataMatch[1]);
+                        if (headerMatch) headerGroups = JSON.parse(headerMatch[1]);
+                        showToast('.js 데이터를 성공적으로 불러왔습니다.');
+                    } catch (err) {
+                        showToast('.js 파일 파싱 중 오류가 발생했습니다.', true);
+                    }
+                } else if (extension === 'csv') {
+                    showToast('CSV 기능은 현재 기본 템플릿만 지원하며, JSON 사용을 권장합니다.', true);
+                }
+                ensureAllPhasesExist();
+                recalculateDDays(); // 파일 불러오기 성공 시에도 목표일에 맞춰 실시간 D-Day 계산 반영
+                renderAll(); saveData();
+                e.target.value = '';
+            };
+            reader.readAsText(file, "UTF-8");
+        }
+
+        // --- Event Handlers ---
+        function bindEvents() {
+            dom.tableHead.addEventListener('click', async (e) => {
+                const target = e.target;
+                if (target.closest('.btn-del-group')) {
+                    const gid = target.closest('.btn-del-group').dataset.id;
+                    if (await showConfirmModal('그룹 삭제', '이 그룹과 포함된 모든 항목을 삭제하시겠습니까?\n관련 데이터도 함께 삭제됩니다.', true)) {
+                        const groupToDelete = headerGroups.find(g => g.id === gid);
+                        groupToDelete.cols.forEach(c => moduleData.forEach(m => delete m[c.key]));
+                        headerGroups = headerGroups.filter(g => g.id !== gid);
+                        renderAll(); saveData();
+                    }
+                } else if (target.classList.contains('group-title') || target.classList.contains('col-label')) {
+                    const input = target.nextElementSibling;
+                    target.classList.add('hidden'); input.classList.remove('hidden'); input.focus();
+                } else if (target.closest('.btn-add-col')) {
+                    const group = headerGroups.find(g => g.id === target.closest('.btn-add-col').dataset.id);
+                    group.cols.push({ key: 'col_' + Date.now(), label: '새 항목' });
+                    ensureAllPhasesExist(); renderAll(); saveData();
+                } else if (target.closest('.btn-del-col')) {
+                    const btn = target.closest('.btn-del-col');
+                    if (await showConfirmModal('항목 삭제', '이 항목을 삭제하시겠습니까?', true)) {
+                        const group = headerGroups.find(g => g.id === btn.dataset.gid);
+                        group.cols = group.cols.filter(c => c.key !== btn.dataset.key);
+                        moduleData.forEach(m => delete m[btn.dataset.key]);
+                        renderAll(); saveData();
+                    }
+                }
+            });
+
+            dom.tableHead.addEventListener('focusout', (e) => {
+                const input = e.target;
+                if (input.classList.contains('header-input')) {
+                    headerGroups.find(g => g.id === input.dataset.id).title = input.value.trim() || "Group Title";
+                    renderAll(); saveData();
+                } else if (input.classList.contains('col-input')) {
+                    headerGroups.find(g => g.id === input.dataset.gid).cols.find(c => c.key === input.dataset.key).label = input.value.trim() || "Item";
+                    renderAll(); saveData();
+                }
+            });
+
+            dom.tableHead.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+
+            dom.tableBody.addEventListener('click', async (e) => {
+                const btn = e.target.closest('button, span'); if (!btn) return;
+                const tr = btn.closest('tr'); if (!tr) return;
+                const idx = parseInt(tr.dataset.index);
+                if (btn.classList.contains('module-name-label') || btn.classList.contains('reviewer-label')) {
+                    const input = btn.nextElementSibling; btn.classList.add('hidden'); input.classList.remove('hidden'); input.focus();
+                } else if (btn.classList.contains('btn-move-up')) {
+                    if (idx > 0) { [moduleData[idx], moduleData[idx-1]] = [moduleData[idx-1], moduleData[idx]]; renderAll(); saveData(); }
+                } else if (btn.classList.contains('btn-move-down')) {
+                    if (idx < moduleData.length - 1) { [moduleData[idx], moduleData[idx+1]] = [moduleData[idx+1], moduleData[idx]]; renderAll(); saveData(); }
+                } else if (btn.classList.contains('btn-add-mod')) {
+                    const newMod = { id: Date.now(), name: "새 모듈", reviewer: "" }; ensureModulePhases(newMod);
+                    moduleData.splice(idx+1, 0, newMod); renderAll(); saveData();
+                } else if (btn.classList.contains('btn-del-mod')) {
+                    if (await showConfirmModal('모듈 삭제', '이 모듈을 삭제하시겠습니까?', true)) { moduleData.splice(idx, 1); renderAll(); saveData(); }
+                }
+            });
+
+            dom.tableBody.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && (e.target.classList.contains('module-name-input') || e.target.classList.contains('reviewer-input'))) {
+                    e.preventDefault(); e.target.blur();
+                }
+            });
+
+            dom.tableBody.addEventListener('focusout', (e) => {
+                const input = e.target; const tr = input.closest('tr'); if (!tr) return;
+                const idx = parseInt(tr.dataset.index);
+                let changed = false;
+                if (input.classList.contains('module-name-input')) { moduleData[idx].name = input.value.trim() || "Module"; changed = true; }
+                else if (input.classList.contains('reviewer-input')) { moduleData[idx].reviewer = input.value.trim(); changed = true; }
+                if (changed) { saveData(); setTimeout(() => renderTable(), 10); }
+            });
+
+            dom.tableBody.addEventListener('change', (e) => {
+                const target = e.target; const tr = target.closest('tr'); if (!tr) return;
+                const idx = parseInt(tr.dataset.index), key = target.dataset.key;
+                if (target.classList.contains('status-select')) {
+                    moduleData[idx][key].st = target.value;
+                    target.className = `status-select w-full text-[11px] font-bold rounded px-1 py-0.5 border outline-none status-${target.value}`;
+                    syncReliability(idx); saveData(); updateKPIs();
+                } else if (target.classList.contains('d-day-input')) {
+                    const val = target.value === '' ? '' : parseInt(target.value);
+                    moduleData[idx][key].d = val;
+                    if (val !== '') moduleData[idx][key].date = formatDate(addWorkingDays(new Date(), val));
+                    
+                    const isCompleted = ['done', 'teal', 'cond'].includes(moduleData[idx][key].st);
+                    target.className = (val < 0 && moduleData[idx][key].st !== 'skip' && !isCompleted) ? 'd-day-input w-10 text-center border-b border-slate-300 outline-none bg-transparent text-red-600 font-bold bg-red-50' : 'd-day-input w-10 text-center border-b border-slate-300 outline-none bg-transparent text-blue-600';
+                    saveData(); updateKPIs();
+                }
+            });
+
+            document.getElementById('btn-add-group').onclick = () => {
+                const colors = ['bg-blue-50', 'bg-emerald-50', 'bg-purple-50', 'bg-rose-50', 'bg-orange-50', 'bg-cyan-50'];
+                headerGroups.push({ id: 'g_' + Date.now(), title: '새 그룹', color: colors[Math.floor(Math.random() * colors.length)], cols: [{ key: 'col_' + Date.now(), label: '새 항목' }] });
+                ensureAllPhasesExist(); renderAll(); saveData();
+            };
+            document.getElementById('btn-save-server').onclick = () => { saveToServer(); };
+            document.getElementById('btn-reset').onclick = async () => {
+                if (await showConfirmModal('데이터 초기화', '모든 상태와 일정을 초기값으로 되돌리시겠습니까?', true)) {
+                    moduleData.forEach(m => headerGroups.forEach(g => g.cols.forEach(c => m[c.key] = { st: 'none', d: '' })));
+                    saveData(); renderAll(); showToast('초기화되었습니다.');
+                }
+            };
+            document.getElementById('btn-open-rel').onclick = () => {
+                const frag = document.createDocumentFragment();
+                moduleData.forEach((mod, index) => {
+                    const tr = document.createElement('tr');
+                    let relHtml = '';
+                    ['staticTest', 'dynamicUnit', 'dynamicIntegration', 'dynamicSystem'].forEach(f => {
+                        let opt = ''; const cur = (f === 'staticTest') ? { 'none': '-', 'test': '테스트', 'review': '검토', 'report': '보고서', 'done': '완료', 'skip': '제외' } : REL_OPTIONS;
+                        for (let k in cur) opt += `<option value="${k}" ${mod.rel[f] === k ? 'selected' : ''}>${cur[k]}</option>`;
+                        relHtml += `<td class="px-2 py-2 border-b border-r text-center"><select class="w-full text-xs font-bold rounded border py-1 outline-none rel-sel rel-${mod.rel[f]}" data-index="${index}" data-field="${f}">${opt}</select></td>`;
+                    });
+                    tr.innerHTML = `<td class="px-3 py-2 border-b border-r text-center text-slate-500">${index+1}</td><td class="px-3 py-2 border-b border-r font-bold text-slate-800 bg-white sticky left-0 shadow-[inset_-1px_0_0_#e2e8f0]">${mod.name}</td>${relHtml}`;
+                    frag.appendChild(tr);
+                });
+                dom.relModalBody.innerHTML = ''; dom.relModalBody.appendChild(frag); dom.relModal.classList.remove('hidden');
+            };
+            document.getElementById('btn-open-sch').onclick = () => {
+                const allCols = headerGroups.flatMap(g => g.cols);
+                dom.schThead.innerHTML = `<tr><th class="px-3 py-3 border-b sticky left-0 z-30 bg-slate-100">No.</th><th class="px-3 py-3 border-b sticky left-[48px] z-30 bg-slate-100 w-40">모듈</th>${allCols.map(c => `<th class="px-2 py-3 border-b text-[9px]">${c.label}</th>`).join('')}</tr>`;
+                const frag = document.createDocumentFragment();
+                moduleData.forEach((mod, idx) => {
+                    const tr = document.createElement('tr');
+                    let inputs = '';
+                    allCols.forEach(c => { let dv = mod[c.key]?.date || (mod[c.key]?.d !== '' ? formatDate(addWorkingDays(new Date(), mod[c.key].d)) : ''); inputs += `<td class="px-1 py-2 border-b"><input type="date" class="sch-date-input w-full text-[10px] border rounded" value="${dv}" data-idx="${idx}" data-key="${c.key}"></td>`; });
+                    tr.innerHTML = `<td class="px-3 py-2 border-b bg-white sticky left-0 z-10 text-center">${idx+1}</td><td class="px-3 py-2 border-b bg-white sticky left-[48px] z-10 font-bold">${mod.name}</td>${inputs}`;
+                    frag.appendChild(tr);
+                });
+                dom.schModalBody.innerHTML = ''; dom.schModalBody.appendChild(frag); dom.schModal.classList.remove('hidden');
+            };
+            document.getElementById('btn-save-schedule').onclick = () => {
+                const today = new Date(); today.setHours(0,0,0,0);
+                document.querySelectorAll('.sch-date-input').forEach(i => {
+                    const {idx, key} = i.dataset;
+                    if (i.value) { moduleData[idx][key].date = i.value; moduleData[idx][key].d = getWorkingDays(today, new Date(i.value)); }
+                    else { moduleData[idx][key].date = ''; moduleData[idx][key].d = ''; }
+                });
+                saveData(); renderTable(); dom.schModal.classList.add('hidden');
+            };
+            document.getElementById('btn-import').onclick = () => dom.fileInput.click();
+            dom.fileInput.onchange = handleFileImport;
+            document.getElementById('btn-export-json').onclick = exportJSON;
+            document.getElementById('btn-export-rel-html').onclick = exportReliabilityHTML;
+            document.getElementById('btn-close-rel').onclick = () => dom.relModal.classList.add('hidden');
+            document.getElementById('btn-close-rel-btm').onclick = () => dom.relModal.classList.add('hidden');
+            document.getElementById('btn-close-sch').onclick = () => dom.schModal.classList.add('hidden');
+            document.getElementById('btn-close-sch-btm').onclick = () => dom.schModal.classList.add('hidden');
+            dom.relModalBody.onchange = (e) => {
+                const sel = e.target; if (!sel.classList.contains('rel-sel')) return;
+                moduleData[sel.dataset.index].rel[sel.dataset.field] = sel.value;
+                sel.className = `w-full text-xs font-bold rounded border py-1 outline-none rel-sel rel-${sel.value}`; saveData();
+            };
+        }
+
+        initializeApp();
+    </script>
+</body>
+</html>

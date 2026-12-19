@@ -1,0 +1,382 @@
+pub mod api;
+pub mod folder_dialog;
+pub mod state;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    webview::DownloadEvent,
+    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
+
+use crate::folder_dialog::{open_folder_in_explorer, pick_folder_dialog};
+use crate::state::AppState;
+
+const NAV_ITEMS: &[(&str, &str, &str)] = &[
+    ("nav_home", "Home (Launcher)", "index.html"),
+    ("nav_gantt", "Gantt Chart", "gantt.html"),
+    ("nav_flow", "Weekly Flow", "flow.html"),
+    ("nav_calender", "Calendar", "calender.html"),
+    ("nav_glist", "Group List", "glist.html"),
+    ("nav_memo", "Memo", "memo.html"),
+    ("nav_gantt_simple", "Gantt (Simple)", "gantt_simple.html"),
+    ("nav_flow_etc", "Flow (Etc)", "flow_etc.html"),
+    ("nav_list", "List", "list.html"),
+    ("nav_vv", "V&V Tracking", "v_v.html"),
+    ("nav_wscrum", "Weekly Scrum", "weekly_scrum.html"),
+    ("nav_wcalender", "W-Calendar", "wcalender.html"),
+];
+
+/// Folder that contains `PMBOK Manager.exe` in release builds,
+/// or the project working directory in debug/dev builds.
+fn resolve_default_data_dir() -> PathBuf {
+    #[cfg(not(debug_assertions))]
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(parent) = exe.parent() {
+                return parent.to_path_buf();
+            }
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// Persistent WebView2 profile folder under %APPDATA%\PMBOK_Manager_Profile so
+/// localStorage persists cleanly across launches (even with dynamic API ports).
+fn resolve_webview_data_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let dir = PathBuf::from(appdata).join("PMBOK_Manager_Profile");
+            let _ = std::fs::create_dir_all(&dir);
+            return Some(dir);
+        }
+    }
+    None
+}
+
+/// Injects `window.__PMBOK_API_BASE__` and proxies same-origin `/api/*`, legacy `/save_*`,
+/// and `*.json` fetch calls directly to the embedded Rust Axum server.
+fn build_init_script(api_base: &str) -> String {
+    let encoded = serde_json::to_string(api_base).unwrap_or_else(|_| "\"\"".to_string());
+    format!(
+        r#"(function() {{
+  const apiBase = {encoded};
+  window.__PMBOK_API_BASE__ = apiBase;
+  if (!apiBase || window.__PMBOK_FETCH_PATCHED__) return;
+  window.__PMBOK_FETCH_PATCHED__ = true;
+
+  const origFetch = window.fetch.bind(window);
+  function shouldProxy(urlObj) {{
+    if (urlObj.origin !== window.location.origin) return false;
+    const p = urlObj.pathname || '';
+    return (
+      p.startsWith('/api/') ||
+      p === '/save_calendar' ||
+      p === '/save_calendar_sticky' ||
+      p === '/save_wcalendar' ||
+      p.endsWith('.json')
+    );
+  }}
+
+  window.fetch = function(input, init) {{
+    try {{
+      const rawUrl =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input && input.url
+              ? input.url
+              : '';
+      if (rawUrl) {{
+        const resolved = new URL(rawUrl, window.location.href);
+        if (shouldProxy(resolved)) {{
+          const target = apiBase + resolved.pathname + resolved.search;
+          if (input instanceof Request) {{
+            const nextReq = new Request(target, input);
+            return origFetch(nextReq, init);
+          }}
+          return origFetch(target, init);
+        }}
+      }}
+    }} catch (_e) {{}}
+    return origFetch(input, init);
+  }};
+}})();"#
+    )
+}
+
+fn is_internal_url(url: &tauri::Url) -> bool {
+    let scheme = url.scheme();
+    if scheme == "tauri" || scheme == "about" || scheme == "data" || scheme == "blob" {
+        return true;
+    }
+    if let Some(host) = url.host_str() {
+        if host == "tauri.localhost" || host == "localhost" || host == "127.0.0.1" {
+            return true;
+        }
+    }
+    false
+}
+
+fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    // 1. Navigation submenu
+    let nav_home = MenuItem::with_id(app, "nav_home", "Home (Launcher)", true, None::<&str>)?;
+    let nav_sep = PredefinedMenuItem::separator(app)?;
+    let mut nav_submenu_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        Vec::with_capacity(NAV_ITEMS.len() + 1);
+    nav_submenu_items.push(&nav_home);
+    nav_submenu_items.push(&nav_sep);
+
+    let mut owned_nav_items: Vec<MenuItem<tauri::Wry>> = Vec::with_capacity(NAV_ITEMS.len() - 1);
+    for (id, label, _) in &NAV_ITEMS[1..] {
+        owned_nav_items.push(MenuItem::with_id(app, *id, *label, true, None::<&str>)?);
+    }
+    for item in &owned_nav_items {
+        nav_submenu_items.push(item);
+    }
+    let nav_submenu = Submenu::with_items(app, "Navigation", true, &nav_submenu_items)?;
+
+    // 2. Data submenu
+    let data_open = MenuItem::with_id(app, "data_open", "Open Data Folder", true, None::<&str>)?;
+    let data_change = MenuItem::with_id(
+        app,
+        "data_change",
+        "Change Data Folder...",
+        true,
+        None::<&str>,
+    )?;
+    let data_reset = MenuItem::with_id(
+        app,
+        "data_reset",
+        "Reset to Default Folder",
+        true,
+        None::<&str>,
+    )?;
+    let data_submenu =
+        Submenu::with_items(app, "Data", true, &[&data_open, &data_change, &data_reset])?;
+
+    // 3. View submenu
+    let view_reload = MenuItem::with_id(app, "view_reload", "Reload", true, Some("F5"))?;
+    let view_devtools =
+        MenuItem::with_id(app, "view_devtools", "Toggle DevTools", true, Some("F12"))?;
+    let view_sep1 = PredefinedMenuItem::separator(app)?;
+    let view_zoom_reset = MenuItem::with_id(
+        app,
+        "view_zoom_reset",
+        "Actual Size",
+        true,
+        Some("CmdOrCtrl+0"),
+    )?;
+    let view_zoom_in =
+        MenuItem::with_id(app, "view_zoom_in", "Zoom In", true, Some("CmdOrCtrl+="))?;
+    let view_zoom_out =
+        MenuItem::with_id(app, "view_zoom_out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
+    let view_sep2 = PredefinedMenuItem::separator(app)?;
+    let view_fullscreen = MenuItem::with_id(
+        app,
+        "view_fullscreen",
+        "Toggle Full Screen",
+        true,
+        Some("F11"),
+    )?;
+    let view_submenu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[
+            &view_reload,
+            &view_devtools,
+            &view_sep1,
+            &view_zoom_reset,
+            &view_zoom_in,
+            &view_zoom_out,
+            &view_sep2,
+            &view_fullscreen,
+        ],
+    )?;
+
+    Menu::with_items(app, &[&nav_submenu, &data_submenu, &view_submenu])
+}
+
+fn handle_menu_event(app: &AppHandle, menu_id: &str) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let state = app.state::<Arc<AppState>>();
+
+    if let Some((_, _, page)) = NAV_ITEMS.iter().find(|(id, _, _)| *id == menu_id) {
+        let encoded = serde_json::to_string(page).unwrap_or_else(|_| "\"index.html\"".to_string());
+        let _ = window.eval(format!("window.location.href = {encoded};"));
+        return;
+    }
+
+    match menu_id {
+        "data_open" => {
+            let dir = state.get_data_dir();
+            if let Err(err) = open_folder_in_explorer(&dir) {
+                eprintln!("[PMBOK Manager] {err}");
+            }
+        }
+        "data_change" => {
+            #[cfg(target_os = "windows")]
+            let owner_hwnd: isize = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+            #[cfg(not(target_os = "windows"))]
+            let owner_hwnd: isize = 0;
+
+            let state_clone = Arc::clone(&state);
+            let win_clone = window.clone();
+            std::thread::spawn(move || {
+                if let Some(selected) =
+                    pick_folder_dialog(owner_hwnd, "Select PMBOK Manager Data Folder")
+                {
+                    println!("[PMBOK Manager] Selected data folder: {}", selected.display());
+                    state_clone.set_data_dir(selected);
+                    let _ = win_clone.eval("window.location.reload();");
+                }
+            });
+        }
+        "data_reset" => {
+            let def = state.reset_data_dir();
+            println!("[PMBOK Manager] Reset data folder to default: {}", def.display());
+            let _ = window.eval("window.location.reload();");
+        }
+        "view_reload" => {
+            let _ = window.eval("window.location.reload();");
+        }
+        "view_devtools" => {
+            if window.is_devtools_open() {
+                window.close_devtools();
+            } else {
+                window.open_devtools();
+            }
+        }
+        "view_zoom_reset" => {
+            let z = state.set_zoom(1.0);
+            let _ = window.set_zoom(z);
+        }
+        "view_zoom_in" => {
+            let z = state.adjust_zoom(0.1);
+            let _ = window.set_zoom(z);
+        }
+        "view_zoom_out" => {
+            let z = state.adjust_zoom(-0.1);
+            let _ = window.set_zoom(z);
+        }
+        "view_fullscreen" => {
+            let is_fs = window.is_fullscreen().unwrap_or(false);
+            let _ = window.set_fullscreen(!is_fs);
+        }
+        _ => {}
+    }
+}
+
+fn create_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<WebviewWindow> {
+    let api_base = state.get_api_base_url();
+    let app_handle_nav = app.clone();
+
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("PMBOK Manager — Home")
+        .inner_size(1200.0, 800.0)
+        .min_inner_size(900.0, 600.0)
+        .visible(true)
+        .initialization_script(&build_init_script(&api_base))
+        .disable_drag_drop_handler()
+        .on_download(|_webview, event| {
+            if let DownloadEvent::Requested { destination, .. } = event {
+                if let Some(file_name) = destination.file_name().map(|n| n.to_owned()) {
+                    #[cfg(target_os = "windows")]
+                    {
+                        if let Ok(profile) = std::env::var("USERPROFILE") {
+                            let downloads = PathBuf::from(profile).join("Downloads");
+                            if downloads.is_dir() {
+                                *destination = downloads.join(file_name);
+                            }
+                        }
+                    }
+                }
+            }
+            true
+        })
+        .on_navigation(move |url| {
+            if is_internal_url(url) {
+                true
+            } else {
+                let s = url.as_str();
+                if s.starts_with("https://") || s.starts_with("http://") {
+                    use tauri_plugin_opener::OpenerExt;
+                    let _ = app_handle_nav.opener().open_url(s, None::<&str>);
+                }
+                false
+            }
+        });
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(profile_dir) = resolve_webview_data_dir() {
+            builder = builder.data_directory(profile_dir);
+        }
+        // Corporate AV/EDR/DRM friendly WebView2 flags to reduce background disk churn
+        builder = builder.additional_browser_args(
+            "--disable-background-networking --disable-component-update --disable-domain-reliability --disable-breakpad --no-pings --disable-gpu-shader-disk-cache --disk-cache-size=1",
+        );
+    }
+
+    builder.build()
+}
+
+pub fn run() {
+    let default_data_dir = resolve_default_data_dir();
+    let app_state = Arc::new(AppState::new(default_data_dir.clone()));
+
+    // Bind embedded Axum API server on an ephemeral localhost port before window creation
+    let std_listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .expect("failed to bind local PMBOK Manager API server port");
+    std_listener
+        .set_nonblocking(true)
+        .expect("failed to set nonblocking listener");
+    let local_addr = std_listener
+        .local_addr()
+        .expect("failed to get local API server address");
+    let api_base = format!("http://127.0.0.1:{}", local_addr.port());
+    app_state.set_api_base_url(api_base.clone());
+
+    println!();
+    println!("  PMBOK Manager Server (Rust/Axum) running at {api_base}");
+    println!("  DATA_DIR: {}", default_data_dir.display());
+    println!();
+
+    let router = api::build_router(Arc::clone(&app_state));
+    let state_for_setup = Arc::clone(&app_state);
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .manage(app_state)
+        .on_menu_event(|app, event| {
+            handle_menu_event(app, event.id().as_ref());
+        })
+        .setup(move |app| {
+            let menu = build_app_menu(app.handle())?;
+            app.set_menu(menu)?;
+
+            tauri::async_runtime::spawn(async move {
+                if let Ok(listener) = tokio::net::TcpListener::from_std(std_listener) {
+                    let _ = axum::serve(listener, router).await;
+                }
+            });
+
+            create_main_window(app.handle(), &state_for_setup)?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running PMBOK Manager Tauri application");
+}
