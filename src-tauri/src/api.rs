@@ -18,12 +18,10 @@ use crate::state::AppState;
 const MAX_BODY_BYTES: usize = 100 * 1024 * 1024; // 100 MB (matches server.js)
 
 /// Embedded default JSON fallbacks (used only when the file does not exist in DATA_DIR).
+/// Runtime user data files (`default*.json`, `calender_sticky.json`) are intentionally
+/// not embedded so clean clones build without them and return 404 until the user saves.
 fn get_embedded_default_json(filename: &str) -> Option<&'static [u8]> {
     match filename {
-        "default.json" => Some(include_bytes!("../../default.json")),
-        "default_calender.json" => Some(include_bytes!("../../default_calender.json")),
-        "default_wcalender.json" => Some(include_bytes!("../../default_wcalender.json")),
-        "calender_sticky.json" => Some(include_bytes!("../../calender_sticky.json")),
         "index.json" => Some(include_bytes!("../../index.json")),
         _ => None,
     }
@@ -398,12 +396,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn save_and_read_prioritizes_data_dir_over_embedded() {
+    async fn save_and_read_prioritizes_data_dir_and_returns_404_when_missing() {
         let dir = make_temp_dir("priority");
         let state = Arc::new(AppState::new(dir.clone()));
         let app = build_router(state);
 
-        // Before saving, embedded default.json is served
+        // Before saving, runtime default.json returns 404 (triggers clean frontend state)
         let resp = app
             .clone()
             .oneshot(
@@ -414,9 +412,20 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(resp.status(), StatusCode::OK);
-        let initial = read_json_body(resp).await;
-        assert!(initial.is_array());
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+        // Embedded index.json fallback is served when missing from DATA_DIR
+        let idx_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/index.json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(idx_resp.status(), StatusCode::OK);
 
         // Save new Gantt array
         let payload = json!([{ "id": "rust-1", "name": "Rust Migration" }]);
@@ -434,7 +443,7 @@ mod tests {
             .unwrap();
         assert_eq!(save_resp.status(), StatusCode::OK);
 
-        // Now DATA_DIR copy must win
+        // Now DATA_DIR copy is served
         let after_resp = app
             .oneshot(
                 Request::builder()

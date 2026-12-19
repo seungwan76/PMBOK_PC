@@ -4,3 +4,7 @@ build/
 .env
 .env.local
 src-tauri/target/
+
+# Runtime user data JSON files (never commit/push)
+default*.json
+calender_sticky.json
