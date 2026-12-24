@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     webview::DownloadEvent,
-    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 use crate::folder_dialog::{open_folder_in_explorer, pick_folder_dialog};
@@ -56,54 +56,123 @@ fn resolve_webview_data_dir() -> Option<PathBuf> {
     None
 }
 
-/// Injects `window.__PMBOK_API_BASE__` and proxies same-origin `/api/*`, legacy `/save_*`,
-/// and `*.json` fetch calls directly to the embedded Rust Axum server.
+/// Injects `window.__PMBOK_API_BASE__`, proxies same-origin `/api/*`, legacy `/save_*`,
+/// and `*.json` fetch calls directly to the embedded Rust Axum server, and binds
+/// View menu keyboard shortcuts (Ctrl+0/=/−, F5, F11, F12) reliably inside WebView2.
 fn build_init_script(api_base: &str) -> String {
     let encoded = serde_json::to_string(api_base).unwrap_or_else(|_| "\"\"".to_string());
     format!(
         r#"(function() {{
   const apiBase = {encoded};
   window.__PMBOK_API_BASE__ = apiBase;
-  if (!apiBase || window.__PMBOK_FETCH_PATCHED__) return;
-  window.__PMBOK_FETCH_PATCHED__ = true;
+  if (apiBase && !window.__PMBOK_FETCH_PATCHED__) {{
+    window.__PMBOK_FETCH_PATCHED__ = true;
 
-  const origFetch = window.fetch.bind(window);
-  function shouldProxy(urlObj) {{
-    if (urlObj.origin !== window.location.origin) return false;
-    const p = urlObj.pathname || '';
-    return (
-      p.startsWith('/api/') ||
-      p === '/save_calendar' ||
-      p === '/save_calendar_sticky' ||
-      p === '/save_wcalendar' ||
-      p.endsWith('.json')
-    );
+    const origFetch = window.fetch.bind(window);
+    function shouldProxy(urlObj) {{
+      if (urlObj.origin !== window.location.origin) return false;
+      const p = urlObj.pathname || '';
+      return (
+        p.startsWith('/api/') ||
+        p === '/save_calendar' ||
+        p === '/save_calendar_sticky' ||
+        p === '/save_wcalendar' ||
+        p.endsWith('.json')
+      );
+    }}
+
+    window.fetch = function(input, init) {{
+      try {{
+        const rawUrl =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input && input.url
+                ? input.url
+                : '';
+        if (rawUrl) {{
+          const resolved = new URL(rawUrl, window.location.href);
+          if (shouldProxy(resolved)) {{
+            const target = apiBase + resolved.pathname + resolved.search;
+            if (input instanceof Request) {{
+              const nextReq = new Request(target, input);
+              return origFetch(nextReq, init);
+            }}
+            return origFetch(target, init);
+          }}
+        }}
+      }} catch (_e) {{}}
+      return origFetch(input, init);
+    }};
   }}
 
-  window.fetch = function(input, init) {{
-    try {{
-      const rawUrl =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input && input.url
-              ? input.url
-              : '';
-      if (rawUrl) {{
-        const resolved = new URL(rawUrl, window.location.href);
-        if (shouldProxy(resolved)) {{
-          const target = apiBase + resolved.pathname + resolved.search;
-          if (input instanceof Request) {{
-            const nextReq = new Request(target, input);
-            return origFetch(nextReq, init);
-          }}
-          return origFetch(target, init);
+  if (!window.__PMBOK_SHORTCUTS_BOUND__) {{
+    window.__PMBOK_SHORTCUTS_BOUND__ = true;
+
+    function invokeViewAction(action) {{
+      try {{
+        const invoke =
+          (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) ||
+          (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) ||
+          null;
+        if (invoke) {{
+          invoke('view_action', {{ action: action }});
         }}
-      }}
-    }} catch (_e) {{}}
-    return origFetch(input, init);
-  }};
+      }} catch (_e) {{}}
+    }}
+
+    window.addEventListener(
+      'keydown',
+      function(e) {{
+        const ctrlOrCmd = e.ctrlKey || e.metaKey;
+        const code = e.code || '';
+        const key = e.key || '';
+
+        if (!ctrlOrCmd && !e.altKey && !e.shiftKey && key === 'F11') {{
+          if (e.repeat) return;
+          e.preventDefault();
+          e.stopPropagation();
+          invokeViewAction('view_fullscreen');
+          return;
+        }}
+        if (!ctrlOrCmd && !e.altKey && key === 'F5') {{
+          e.preventDefault();
+          e.stopPropagation();
+          invokeViewAction('view_reload');
+          return;
+        }}
+        if (!ctrlOrCmd && !e.altKey && !e.shiftKey && key === 'F12') {{
+          if (e.repeat) return;
+          e.preventDefault();
+          e.stopPropagation();
+          invokeViewAction('view_devtools');
+          return;
+        }}
+        if (ctrlOrCmd && !e.altKey) {{
+          if (code === 'Digit0' || code === 'Numpad0' || key === '0') {{
+            e.preventDefault();
+            e.stopPropagation();
+            invokeViewAction('view_zoom_reset');
+            return;
+          }}
+          if (code === 'Equal' || code === 'NumpadAdd' || key === '=' || key === '+') {{
+            e.preventDefault();
+            e.stopPropagation();
+            invokeViewAction('view_zoom_in');
+            return;
+          }}
+          if (code === 'Minus' || code === 'NumpadSubtract' || key === '-' || key === '_') {{
+            e.preventDefault();
+            e.stopPropagation();
+            invokeViewAction('view_zoom_out');
+            return;
+          }}
+        }}
+      }},
+      true
+    );
+  }}
 }})();"#
     )
 }
@@ -201,6 +270,50 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(app, &[&nav_submenu, &data_submenu, &view_submenu])
 }
 
+fn execute_view_action(window: &WebviewWindow, state: &Arc<AppState>, action: &str) -> bool {
+    match action {
+        "view_reload" => {
+            let _ = window.eval("window.location.reload();");
+            true
+        }
+        "view_devtools" => {
+            if window.is_devtools_open() {
+                window.close_devtools();
+            } else {
+                window.open_devtools();
+            }
+            true
+        }
+        "view_zoom_reset" => {
+            let z = state.set_zoom(1.0);
+            let _ = window.set_zoom(z);
+            true
+        }
+        "view_zoom_in" => {
+            let z = state.adjust_zoom(0.1);
+            let _ = window.set_zoom(z);
+            true
+        }
+        "view_zoom_out" => {
+            let z = state.adjust_zoom(-0.1);
+            let _ = window.set_zoom(z);
+            true
+        }
+        "view_fullscreen" => {
+            let is_fs = window.is_fullscreen().unwrap_or(false);
+            let _ = window.set_fullscreen(!is_fs);
+            true
+        }
+        _ => false,
+    }
+}
+
+#[tauri::command]
+fn view_action(window: WebviewWindow, state: State<'_, Arc<AppState>>, action: String) {
+    let state_arc: Arc<AppState> = Arc::clone(&state);
+    execute_view_action(&window, &state_arc, &action);
+}
+
 fn handle_menu_event(app: &AppHandle, menu_id: &str) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -210,6 +323,11 @@ fn handle_menu_event(app: &AppHandle, menu_id: &str) {
     if let Some((_, _, page)) = NAV_ITEMS.iter().find(|(id, _, _)| *id == menu_id) {
         let encoded = serde_json::to_string(page).unwrap_or_else(|_| "\"index.html\"".to_string());
         let _ = window.eval(format!("window.location.href = {encoded};"));
+        return;
+    }
+
+    let state_arc: Arc<AppState> = Arc::clone(&state);
+    if execute_view_action(&window, &state_arc, menu_id) {
         return;
     }
 
@@ -242,32 +360,6 @@ fn handle_menu_event(app: &AppHandle, menu_id: &str) {
             let def = state.reset_data_dir();
             println!("[PMBOK Manager] Reset data folder to default: {}", def.display());
             let _ = window.eval("window.location.reload();");
-        }
-        "view_reload" => {
-            let _ = window.eval("window.location.reload();");
-        }
-        "view_devtools" => {
-            if window.is_devtools_open() {
-                window.close_devtools();
-            } else {
-                window.open_devtools();
-            }
-        }
-        "view_zoom_reset" => {
-            let z = state.set_zoom(1.0);
-            let _ = window.set_zoom(z);
-        }
-        "view_zoom_in" => {
-            let z = state.adjust_zoom(0.1);
-            let _ = window.set_zoom(z);
-        }
-        "view_zoom_out" => {
-            let z = state.adjust_zoom(-0.1);
-            let _ = window.set_zoom(z);
-        }
-        "view_fullscreen" => {
-            let is_fs = window.is_fullscreen().unwrap_or(false);
-            let _ = window.set_fullscreen(!is_fs);
         }
         _ => {}
     }
@@ -361,6 +453,7 @@ pub fn run() {
             }
         }))
         .manage(app_state)
+        .invoke_handler(tauri::generate_handler![view_action])
         .on_menu_event(|app, event| {
             handle_menu_event(app, event.id().as_ref());
         })

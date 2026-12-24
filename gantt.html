@@ -10,7 +10,7 @@
 
     <style>
         /* Google Fonts 오프라인 대체: 시스템 폰트 스택 사용 */
-        body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; transition: background-color 0.3s, color 0.3s; }
+        body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Helvetica Neue', Arial, sans-serif; transition: background-color 0.3s, color 0.3s; }
         
         .chart-view-wrapper {
             position: relative;
@@ -81,6 +81,36 @@
 
         .item-row { transition: background-color 0.2s, box-shadow 0.2s, opacity 0.2s; }
         .highlight-focus { background-color: #f0fdf4 !important; outline: 2px solid #a3e635; box-shadow: 0 0 10px rgba(163, 230, 53, 0.4); }
+
+        @keyframes gantt-focus-pulse {
+            0% { opacity: 1; stroke-width: 4px; }
+            50% { opacity: 0.45; stroke-width: 6px; }
+            100% { opacity: 1; stroke-width: 4px; }
+        }
+        .gantt-focus-ring {
+            pointer-events: none;
+            animation: gantt-focus-pulse 0.75s ease-in-out infinite;
+            filter: drop-shadow(0 0 6px rgba(236, 72, 153, 0.85));
+        }
+
+        .gantt-item-dragging {
+            opacity: 0.85;
+            filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.35));
+        }
+        #drag-date-tooltip {
+            position: fixed;
+            z-index: 999;
+            pointer-events: none;
+            display: none;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
 
         .item-row:hover .row-actions { opacity: 1; }
         .row-actions { opacity: 0; transition: opacity 0.2s; }
@@ -229,11 +259,15 @@
                 <div class="chart-view-wrapper bg-white rounded-xl shadow-lg border border-slate-200">
                     <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-white z-40">
                         <h3 class="font-bold text-slate-700">실시간 간트 차트 뷰</h3>
-                        <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-4">
                             <div class="flex bg-slate-100 p-1 rounded-md border border-slate-200">
                                 <button id="view-day" onclick="setViewMode('day')" class="view-btn px-3 py-1 text-xs font-bold rounded bg-white shadow-sm text-slate-800 transition-all active">일간</button>
                                 <button id="view-week" onclick="setViewMode('week')" class="view-btn px-3 py-1 text-xs font-bold rounded text-slate-500 hover:text-slate-800 transition-all">주간</button>
                                 <button id="view-month" onclick="setViewMode('month')" class="view-btn px-3 py-1 text-xs font-bold rounded text-slate-500 hover:text-slate-800 transition-all">월간</button>
+                            </div>
+                            <div onclick="toggleAutoLink()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-md border border-slate-200 cursor-pointer transition-colors" title="ITEM 일정 변경 시 같은 TASK 내 후속 ITEM 일정을 Working Day 기준으로 자동 연동">
+                                <input type="checkbox" id="autoLinkToggle" class="cursor-pointer accent-blue-600" onclick="event.stopPropagation(); onAutoLinkChange();">
+                                <label for="autoLinkToggle" class="text-xs font-bold text-slate-700 cursor-pointer select-none">자동 연동</label>
                             </div>
                             <div class="flex gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <span class="flex items-center gap-1" title="클릭하여 상태 변경 가능"><span class="w-3 h-3 bg-[#cbd5e1] rounded-sm border border-slate-400"></span> 시작 전</span>
@@ -254,6 +288,7 @@
                             <div id="mermaid-graph" class="mermaid-container"></div>
                         </div>
                         <div id="drag-proxy" class="fixed pointer-events-none z-50 rounded bg-blue-50 border border-blue-200 opacity-80 shadow hidden"></div>
+                        <div id="drag-date-tooltip"></div>
                         <!-- 커스텀 우클릭 메뉴 -->
                         <div id="custom-context-menu" class="hidden fixed z-50 bg-white shadow-lg border border-slate-200 rounded py-1 text-xs w-24">
                         </div>
@@ -270,6 +305,10 @@
         window.selectedItemIdForStatus = null;
         window.treeData = [];
         window.initialScrollDone = false; // 최초 스크롤 플래그 추가
+        window.currentBarMap = {};
+        window.pendingFocusItemId = null;
+        window.currentPxPerWorkDay = 25;
+        window._suppressNextBarClickUntil = 0;
 
         // 이미지 모달 상태 변수
         let envModalState = {
@@ -323,11 +362,182 @@
 
         let treeContainer, mermaidContainer, labelLayer, scrollViewport, statusNotification, contextMenu;
 
-        const TOP_PADDING = 70;
         const LEFT_PADDING = 150;
-        const DAY_WIDTH = 25; 
+        const VIEW_MODE_CONFIG = {
+            day: {
+                dayWidth: 25,
+                minWidth: 1000,
+                barHeight: 30,
+                barGap: 4,
+                topPadding: 70,
+                containerPaddingY: 24,
+                fontSize: 12,
+                labelFontSize: 11,
+                innerFontSize: 10,
+                textOffsetY: 4,
+                labelGapX: 10,
+                stickyFontSize: 13,
+                stickyPadding: '10px',
+                minInnerLabelWidth: 42,
+                minSummaryLabelWidth: 90,
+                axisFormat: '%m-%d',
+                tickInterval: '1day',
+                loopOffsetY: 16
+            },
+            week: {
+                dayWidth: 10,
+                minWidth: 720,
+                barHeight: 22,
+                barGap: 3,
+                topPadding: 58,
+                containerPaddingY: 16,
+                fontSize: 11,
+                labelFontSize: 10,
+                innerFontSize: 9,
+                textOffsetY: 3.5,
+                labelGapX: 8,
+                stickyFontSize: 12,
+                stickyPadding: '6px',
+                minInnerLabelWidth: 48,
+                minSummaryLabelWidth: 85,
+                axisFormat: '%m-%d',
+                tickInterval: '1week',
+                loopOffsetY: 12
+            },
+            month: {
+                dayWidth: 3.8,
+                minWidth: 540,
+                barHeight: 16,
+                barGap: 2,
+                topPadding: 50,
+                containerPaddingY: 12,
+                fontSize: 10,
+                labelFontSize: 9,
+                innerFontSize: 8,
+                textOffsetY: 3,
+                labelGapX: 6,
+                stickyFontSize: 11,
+                stickyPadding: '4px',
+                minInnerLabelWidth: 56,
+                minSummaryLabelWidth: 80,
+                axisFormat: '%Y-%m',
+                tickInterval: '1month',
+                loopOffsetY: 9
+            }
+        };
+
+        function getViewConfig(mode = window.currentViewMode) {
+            return VIEW_MODE_CONFIG[mode] || VIEW_MODE_CONFIG.day;
+        }
+
+        function computeChartWidth(actualMinD, actualMaxD, mode = window.currentViewMode) {
+            const cfg = getViewConfig(mode);
+            if (!actualMinD || !actualMaxD) return cfg.minWidth;
+            const calDays = Math.max(1, Math.ceil((actualMaxD - actualMinD) / 86400000) + 15);
+            return Math.max(cfg.minWidth, Math.round(calDays * cfg.dayWidth) + LEFT_PADDING);
+        }
 
         // --- 2. 유틸리티 함수 ---
+        function getAncestorNodes(targetId, nodes = window.treeData, path = []) {
+            if (!Array.isArray(nodes)) return null;
+            for (const node of nodes) {
+                if (!node) continue;
+                if (node.id === targetId) return path;
+                if (node.children) {
+                    const found = getAncestorNodes(targetId, node.children, [...path, node]);
+                    if (found) return found;
+                }
+            }
+            return null;
+        }
+
+        function scrollToBarById(id) {
+            if (!scrollViewport) return false;
+            const bar = window.currentBarMap ? window.currentBarMap[id] : null;
+            if (!bar || bar.style.display === 'none') return false;
+
+            const vpRect = scrollViewport.getBoundingClientRect();
+            const barRect = bar.getBoundingClientRect();
+            const barCenterX = (barRect.left - vpRect.left) + scrollViewport.scrollLeft + barRect.width / 2;
+            const barCenterY = (barRect.top - vpRect.top) + scrollViewport.scrollTop + barRect.height / 2;
+
+            // 좌측 고정 프로젝트 라벨(150px)을 제외한 차트 영역의 중앙에 대상 바를 배치
+            const visibleChartWidth = Math.max(200, vpRect.width - LEFT_PADDING);
+            const targetLeft = Math.max(0, barCenterX - (LEFT_PADDING + visibleChartWidth / 2));
+            const targetTop = Math.max(0, barCenterY - vpRect.height / 2);
+
+            scrollViewport.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+
+            // 이동 대상 바 위에 명확한 이중 강조 테두리(halo + pulse ring) 오버레이 표시 (2.5초)
+            const svgEl = bar.ownerSVGElement;
+            if (svgEl) {
+                if (window._focusHighlightTimer) {
+                    clearTimeout(window._focusHighlightTimer);
+                    window._focusHighlightTimer = null;
+                }
+                svgEl.querySelectorAll('.gantt-focus-overlay').forEach(el => el.remove());
+
+                const bx = parseFloat(bar.getAttribute('x')) || 0;
+                const by = parseFloat(bar.getAttribute('y')) || 0;
+                const bw = parseFloat(bar.getAttribute('width')) || 0;
+                const bh = parseFloat(bar.getAttribute('height')) || 0;
+                const brx = parseFloat(bar.getAttribute('rx')) || 3;
+                const pad = 3;
+
+                const halo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                halo.setAttribute('x', (bx - pad).toString());
+                halo.setAttribute('y', (by - pad).toString());
+                halo.setAttribute('width', (bw + pad * 2).toString());
+                halo.setAttribute('height', (bh + pad * 2).toString());
+                halo.setAttribute('rx', (brx + 2).toString());
+                halo.setAttribute('ry', (brx + 2).toString());
+                halo.setAttribute('class', 'gantt-focus-overlay');
+                halo.style.fill = 'rgba(236, 72, 153, 0.14)';
+                halo.style.stroke = window.isDarkMode ? '#0f172a' : '#ffffff';
+                halo.style.strokeWidth = '7px';
+                halo.style.pointerEvents = 'none';
+                svgEl.appendChild(halo);
+
+                const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                ring.setAttribute('x', (bx - pad).toString());
+                ring.setAttribute('y', (by - pad).toString());
+                ring.setAttribute('width', (bw + pad * 2).toString());
+                ring.setAttribute('height', (bh + pad * 2).toString());
+                ring.setAttribute('rx', (brx + 2).toString());
+                ring.setAttribute('ry', (brx + 2).toString());
+                ring.setAttribute('class', 'gantt-focus-overlay gantt-focus-ring');
+                ring.style.fill = 'none';
+                ring.style.stroke = '#ec4899';
+                ring.style.pointerEvents = 'none';
+                svgEl.appendChild(ring);
+
+                window._focusHighlightTimer = setTimeout(() => {
+                    svgEl.querySelectorAll('.gantt-focus-overlay').forEach(el => el.remove());
+                    window._focusHighlightTimer = null;
+                }, 2500);
+            }
+
+            const treeRow = document.querySelector(`#tree-node-${id} > .item-row`);
+            if (treeRow) {
+                treeRow.classList.add('highlight-focus');
+                setTimeout(() => treeRow.classList.remove('highlight-focus'), 2000);
+            }
+            return true;
+        }
+
+        function focusChartItem(id) {
+            const ancestors = getAncestorNodes(id);
+            if (!ancestors) return;
+            const hasCollapsedAncestor = ancestors.some(a => a && a.collapsed);
+            if (hasCollapsedAncestor) {
+                ancestors.forEach(a => { if (a) a.collapsed = false; });
+                window.pendingFocusItemId = id;
+                renderUI();
+            } else {
+                scrollToBarById(id);
+            }
+        }
+
         function getItemById(id, data = window.treeData) {
             for (let item of data) {
                 if (item && item.id === id) return item;
@@ -339,20 +549,92 @@
             return null;
         }
 
+        function parseLocalDate(input) {
+            if (!input) return null;
+            if (input instanceof Date) {
+                if (isNaN(input.getTime())) return null;
+                return new Date(input.getFullYear(), input.getMonth(), input.getDate());
+            }
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(input).trim());
+            if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            const fallback = new Date(input);
+            if (isNaN(fallback.getTime())) return null;
+            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
+        }
+
+        function getWorkEndDate(startInput, durationInput) {
+            const s = parseLocalDate(startInput);
+            if (!s) return null;
+            const d = Math.max(1, parseInt(durationInput, 10) || 1);
+            const e = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+            let added = 0;
+            while (added < d) {
+                if (e.getDay() !== 0 && e.getDay() !== 6) added++;
+                if (added < d) e.setDate(e.getDate() + 1);
+            }
+            return e;
+        }
+
+        function getNextWorkingDay(dateInput) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            const next = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            next.setDate(next.getDate() + 1);
+            while (next.getDay() === 0 || next.getDay() === 6) {
+                next.setDate(next.getDate() + 1);
+            }
+            return next;
+        }
+
+        function getFirstWorkingDayOnOrAfter(dateInput) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            const cur = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            while (cur.getDay() === 0 || cur.getDay() === 6) {
+                cur.setDate(cur.getDate() + 1);
+            }
+            return cur;
+        }
+
+        function getNodeMetrics(node) {
+            let minD = null, maxD = null, totalItems = 0, doneItems = 0;
+            const walk = (items) => {
+                if (!Array.isArray(items)) return;
+                items.forEach(i => {
+                    if (!i) return;
+                    if (i.type === 'item') {
+                        totalItems++;
+                        if (i.status === '완료') doneItems++;
+                        if (i.start) {
+                            const s = parseLocalDate(i.start);
+                            const e = getWorkEndDate(i.start, i.duration);
+                            if (s && (!minD || s < minD)) minD = s;
+                            if (e && (!maxD || e > maxD)) maxD = e;
+                        }
+                    }
+                    if (i.children) walk(i.children);
+                });
+            };
+            walk(node ? node.children : []);
+            const progress = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+            return {
+                minD,
+                maxD,
+                totalItems,
+                doneItems,
+                allDone: totalItems > 0 && doneItems === totalItems,
+                progress
+            };
+        }
+
         function getProjectDateRange() {
             let minD = null, maxD = null;
             const trv = (items) => items.forEach(i => {
                 if (i && i.start) {
-                    const s = new Date(i.start);
-                    s.setHours(0, 0, 0, 0);
-                    const d = parseInt(i.duration) || 0;
-                    let e = new Date(s); 
-                    let add = 0;
-                    while (add < d) {
-                        if (e.getDay() !== 0 && e.getDay() !== 6) add++;
-                        if (add < d) e.setDate(e.getDate() + 1);
-                    }
-                    if (!minD || s < minD) minD = s; if (!maxD || e > maxD) maxD = e;
+                    const s = parseLocalDate(i.start);
+                    const e = getWorkEndDate(i.start, i.duration);
+                    if (s && (!minD || s < minD)) minD = s;
+                    if (e && (!maxD || e > maxD)) maxD = e;
                 }
                 if (i && i.children) trv(i.children);
             });
@@ -366,10 +648,84 @@
             return `${y}-${m}-${day}`;
         }
 
+        function shiftWorkingDays(dateInput, delta) {
+            const d = getFirstWorkingDayOnOrAfter(dateInput);
+            if (!d) return null;
+            let remaining = Math.trunc(Number(delta) || 0);
+            const cur = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const step = remaining >= 0 ? 1 : -1;
+            remaining = Math.abs(remaining);
+            while (remaining > 0) {
+                cur.setDate(cur.getDate() + step);
+                if (cur.getDay() !== 0 && cur.getDay() !== 6) {
+                    remaining--;
+                }
+            }
+            return cur;
+        }
+
+        function isAutoLinkEnabled() {
+            const el = document.getElementById('autoLinkToggle');
+            return !!(el && el.checked);
+        }
+
+        function onAutoLinkChange() {
+            try {
+                localStorage.setItem('gantt_auto_link', isAutoLinkEnabled() ? '1' : '0');
+            } catch (e) {}
+        }
+
+        function toggleAutoLink() {
+            const el = document.getElementById('autoLinkToggle');
+            if (!el) return;
+            el.checked = !el.checked;
+            onAutoLinkChange();
+        }
+
+        /**
+         * 자동 연동(autoLinkToggle ON) 시 동일 TASK 내 수정된 ITEM 뒤의 모든 후속 ITEM을
+         * 이전 ITEM 완료일 다음 Working Day 기준으로 순차 재계산한다.
+         */
+        function cascadeFollowingItemsInTask(modifiedItemId) {
+            if (!isAutoLinkEnabled()) return false;
+            const ancestors = getAncestorNodes(modifiedItemId);
+            if (!ancestors || ancestors.length === 0) return false;
+            let parentTask = null;
+            for (let i = ancestors.length - 1; i >= 0; i--) {
+                if (ancestors[i] && ancestors[i].type === 'task') {
+                    parentTask = ancestors[i];
+                    break;
+                }
+            }
+            if (!parentTask || !Array.isArray(parentTask.children)) return false;
+            const idx = parentTask.children.findIndex(c => c && c.id === modifiedItemId && c.type === 'item');
+            if (idx < 0) return false;
+
+            const current = parentTask.children[idx];
+            let prevEnd = getWorkEndDate(current.start, current.duration);
+            if (!prevEnd) return false;
+
+            let changed = false;
+            for (let j = idx + 1; j < parentTask.children.length; j++) {
+                const next = parentTask.children[j];
+                if (!next || next.type !== 'item') continue;
+                const nextStart = getNextWorkingDay(prevEnd);
+                if (!nextStart) continue;
+                const nextStartStr = formatDateToYYYYMMDD(nextStart);
+                if (next.start !== nextStartStr) {
+                    next.start = nextStartStr;
+                    changed = true;
+                }
+                prevEnd = getWorkEndDate(next.start, next.duration) || nextStart;
+            }
+            return changed;
+        }
+
         function getWorkingDaysCount(startDate, endDate) {
             let count = 0; 
-            let cur = new Date(startDate); cur.setHours(0, 0, 0, 0);
-            let end = new Date(endDate); end.setHours(0, 0, 0, 0);
+            let cur = parseLocalDate(startDate);
+            let end = parseLocalDate(endDate);
+            if (!cur || !end) return 0;
             while (cur <= end) { 
                 if (cur.getDay() !== 0 && cur.getDay() !== 6) count++; 
                 cur.setDate(cur.getDate() + 1); 
@@ -571,27 +927,12 @@
                     nameStyle = isDark ? "color: #fbbf24 !important; font-weight: 700;" : "color: #d97706 !important; font-weight: 700;";
                     
                     if (hasChildren) {
-                        let minD = null, maxD = null;
-                        const findRange = (items) => items.forEach(i => {
-                            if (i.type === 'item' && i.start) {
-                                const s = new Date(i.start); s.setHours(0, 0, 0, 0);
-                                const d = parseInt(i.duration) || 0;
-                                let e = new Date(s);
-                                let add = 0;
-                                while (add < d) {
-                                    if (e.getDay() !== 0 && e.getDay() !== 6) add++;
-                                    if (add < d) e.setDate(e.getDate() + 1);
-                                }
-                                if (!minD || s < minD) minD = s; 
-                                if (!maxD || e > maxD) maxD = e;
-                            }
-                            if (i.children) findRange(i.children);
-                        });
-                        findRange(item.children);
-
+                        const { minD, maxD, progress } = getNodeMetrics(item);
                         if (minD && maxD) {
                             const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
-                            extraInfo = `<span class="text-[11px] text-amber-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)})</span>`;
+                            extraInfo = `<span class="text-[11px] text-amber-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)} · ${progress}%)</span>`;
+                        } else {
+                            extraInfo = `<span class="text-[11px] text-amber-500 font-bold ml-2 shrink-0">(${progress}%)</span>`;
                         }
                     }
                 } else if (item.type === 'task') {
@@ -599,27 +940,12 @@
                     nameStyle = isDark ? "color: #e2e8f0 !important;" : "color: #1e293b !important; font-weight: 600;";
                     
                     if (hasChildren) {
-                        let minD = null, maxD = null;
-                        const findRange = (items) => items.forEach(i => {
-                            if (i.type === 'item' && i.start) {
-                                const s = new Date(i.start); s.setHours(0, 0, 0, 0);
-                                const d = parseInt(i.duration) || 0;
-                                let e = new Date(s);
-                                let add = 0;
-                                while (add < d) {
-                                    if (e.getDay() !== 0 && e.getDay() !== 6) add++;
-                                    if (add < d) e.setDate(e.getDate() + 1);
-                                }
-                                if (!minD || s < minD) minD = s; 
-                                if (!maxD || e > maxD) maxD = e;
-                            }
-                            if (i.children) findRange(i.children);
-                        });
-                        findRange(item.children);
-
+                        const { minD, maxD, progress } = getNodeMetrics(item);
                         if (minD && maxD) {
                             const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
-                            extraInfo = `<span class="text-[11px] text-indigo-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)})</span>`;
+                            extraInfo = `<span class="text-[11px] text-indigo-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)} · ${progress}%)</span>`;
+                        } else {
+                            extraInfo = `<span class="text-[11px] text-indigo-500 font-bold ml-2 shrink-0">(${progress}%)</span>`;
                         }
                     }
                 } else {
@@ -658,7 +984,9 @@
                             <div class="w-6 h-6 flex items-center justify-center shrink-0">
                                 ${hasChildren ? `<button onclick="toggleCollapse('${item.id}')" class="toggle-btn p-1 hover:bg-slate-200 rounded ${item.collapsed ? 'collapsed' : ''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
                             </div>
-                            <span class="shrink-0 ml-1">${icon}</span>
+                            ${item.type !== 'project'
+                                ? `<span onclick="event.stopPropagation(); focusChartItem('${item.id}')" class="shrink-0 ml-1 cursor-pointer hover:scale-125 active:scale-95 transition-transform" title="간트 차트에서 위치 이동">${icon}</span>`
+                                : `<span class="shrink-0 ml-1">${icon}</span>`}
                             <input id="input-name-${item.id}" type="text" value="${displayName}" onchange="updateItemById('${item.id}', 'name', this.value)" 
                                 class="text-sm bg-transparent border-none focus:ring-1 focus:ring-blue-400 rounded px-1 flex-1 min-w-0 outline-none ml-1" style="${nameStyle}">
                             ${extraInfo}
@@ -751,17 +1079,19 @@
             const item = getItemById(id);
             if (item) {
                 item.collapsed = !item.collapsed;
-                
-                // 프로젝트(항목)를 펼치거나 닫을 때 무조건 오늘(기준일)을 중앙에 오도록 정렬
-                window.forceCenterDate = new Date();
-                
+
+                // 펼치기/접기 시 오늘 날짜로 강제 이동하지 않고 현재 스크롤 위치에서 해당 항목의 변경 상태를 유지
                 renderUI();
                 setTimeout(() => {
                     const node = document.getElementById(`tree-node-${id}`);
                     if (node) {
-                        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        const row = node.querySelector('.item-row');
-                        if (row) {
+                        // 자식 항목이 많은 GROUP/TASK 펼침 시 전체 node가 아닌 제목 행(:scope > .item-row)을 기준으로 상단에 정렬
+                        const row = node.querySelector(':scope > .item-row');
+                        if (row && treeContainer) {
+                            const containerRect = treeContainer.getBoundingClientRect();
+                            const rowRect = row.getBoundingClientRect();
+                            const targetTop = Math.max(0, treeContainer.scrollTop + (rowRect.top - containerRect.top) - 16);
+                            treeContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
                             row.classList.add('highlight-focus');
                             setTimeout(() => row.classList.remove('highlight-focus'), 2000);
                         }
@@ -798,6 +1128,9 @@
             const item = getItemById(id);
             if (item) {
                 item[field] = (field === 'name') ? value.replace(/\s*\(\d+일\)$/, '').replace(/\s*\(\d{2}\.\d.2}\s*~\s*\d{2}\.\d.2}\)$/, '') : value;
+                if (item.type === 'item' && (field === 'start' || field === 'duration')) {
+                    cascadeFollowingItemsInTask(id);
+                }
                 
                 clearTimeout(renderUITimeout);
                 renderUITimeout = setTimeout(() => {
@@ -862,10 +1195,30 @@
         function addChild(pId) {
             const p = getItemById(pId);
             if (p) {
+                if (!Array.isArray(p.children)) p.children = [];
                 let type = 'item', name = '새 항목';
-                if (p.type === 'project') { type = 'group'; name = '새 폴더'; }
-                else if (p.type === 'group') { type = 'task'; name = '새 작업'; }
-                p.children.push({ id: 'c' + Date.now(), name, type, start: formatDateToYYYYMMDD(new Date()), duration: 5, status: '시작 전', children: [] });
+                let startDate = formatDateToYYYYMMDD(getFirstWorkingDayOnOrAfter(new Date()));
+                if (p.type === 'project') {
+                    type = 'group';
+                    name = '새 폴더';
+                } else if (p.type === 'group') {
+                    type = 'task';
+                    name = '새 작업';
+                } else if (p.type === 'task') {
+                    // TASK 내 마지막 일정 ITEM의 작업일 종료 다음 Working Day를 시작일로 자동 지정
+                    let latestEndD = null;
+                    p.children.forEach(child => {
+                        if (child && child.type === 'item' && child.start) {
+                            const endD = getWorkEndDate(child.start, child.duration);
+                            if (endD && (!latestEndD || endD > latestEndD)) latestEndD = endD;
+                        }
+                    });
+                    if (latestEndD) {
+                        const nextWorkDay = getNextWorkingDay(latestEndD);
+                        if (nextWorkDay) startDate = formatDateToYYYYMMDD(nextWorkDay);
+                    }
+                }
+                p.children.push({ id: 'c' + Date.now(), name, type, start: startDate, duration: 5, status: '시작 전', children: [] });
                 p.collapsed = false; renderUI();
             }
         }
@@ -881,10 +1234,9 @@
 
         // --- 6. Mermaid 데이터 생성 및 정밀 인덱스 매칭 렌더링 엔진 ---
         function generateMermaidCode() {
-            let code = `gantt\n    dateFormat YYYY-MM-DD\n    excludes weekends\n`;
-            if (window.currentViewMode === 'week') code += `    axisFormat %m-%d\n    tickInterval 1week\n\n`;
-            else if (window.currentViewMode === 'month') code += `    axisFormat %Y-%m\n    tickInterval 1month\n\n`;
-            else code += `    axisFormat %m-%d\n    tickInterval 1day\n\n`;
+            const cfg = getViewConfig();
+            let code = `gantt\n    dateFormat YYYY-MM-DD\n    excludes weekends\n    todayMarker off\n`;
+            code += `    axisFormat ${cfg.axisFormat}\n    tickInterval ${cfg.tickInterval}\n\n`;
             
             const statusMap = { '시작 전': '', '진행 중': 'active', '지연': 'crit', '지연진행': 'crit', '완료': 'done' };
             let visibleRows = [], projectInfo = [];
@@ -922,51 +1274,36 @@
                         projectInfo.push(currentP);
                     } 
                     else if (node.type === 'group' || node.type === 'task') {
-                        let nMinD = null, nMaxD = null, allDone = true, hasItems = false;
-                        const findRange = (items) => items.forEach(i => {
-                            if (i.type === 'item') {
-                                hasItems = true; if (i.status !== '완료') allDone = false;
-                                if (i.start) {
-                                    const s = new Date(i.start); s.setHours(0, 0, 0, 0);
-                                    const d = parseInt(i.duration) || 0;
-                                    let e = new Date(s);
-                                    let add = 0;
-                                    while (add < d) {
-                                        if (e.getDay() !== 0 && e.getDay() !== 6) add++;
-                                        if (add < d) e.setDate(e.getDate() + 1);
-                                    }
-                                    if (!nMinD || s < nMinD) nMinD = s; if (!nMaxD || e > nMaxD) nMaxD = e;
-                                }
-                            }
-                            if (i.children) findRange(i.children);
-                        });
-                        findRange(node.children);
-
-                        const duration = (nMinD && nMaxD) ? getWorkingDaysCount(nMinD, nMaxD) : 1;
+                        const { minD: nMinD, maxD: nMaxD, totalItems, doneItems, progress } = getNodeMetrics(node);
+                        const duration = (nMinD && nMaxD) ? Math.max(1, getWorkingDaysCount(nMinD, nMaxD)) : 1;
                         const startStr = nMinD ? formatDateToYYYYMMDD(nMinD) : globalStartStr;
-
                         const currentPath = [...pathContext, node.name];
 
-                        if (node.collapsed) {
-                            visibleRows.push({ 
-                                node: { 
-                                    id: node.id, 
-                                    type: 'summary', 
-                                    name: node.name, 
-                                    hierarchy: pathContext.join(' > '), 
-                                    start: startStr, 
-                                    duration: duration, 
-                                    status: (hasItems && allDone) ? '완료' : '진행 중', 
-                                    originalId: node.id 
-                                }, 
-                                isFirstChildOf: isFirstInParent ? parentToCollapse : null
-                            });
-                            if (projectObj) projectObj.barIds.push(node.id);
-                        } else {
-                            const spacerId = 'spacer_' + node.id.replace(/[^a-zA-Z0-9]/g, '_');
-                            visibleRows.push({ node: { id: spacerId, type: 'spacer', name: '.', originalId: spacerId, start: startStr }}); 
-                            if (projectObj) projectObj.barIds.push(spacerId);
-                            if (node.children) flatten(node.children, node.id, projectObj, currentPath);
+                        // 상위 요약 바 유지 기능 (Expanded Summary Header Bar):
+                        // GROUP, TASK 모두 접힘/펼침 여부와 무관하게 기간·진행율 바를 먼저 표시하고,
+                        // 펼쳐진 경우 바로 아래에 하위 노드(TASK/ITEM)를 이어서 렌더링한다.
+                        visibleRows.push({
+                            node: {
+                                id: node.id,
+                                type: 'summary',
+                                nodeType: node.type,
+                                collapsed: !!node.collapsed,
+                                name: node.name,
+                                hierarchy: pathContext.join(' > '),
+                                start: startStr,
+                                duration: duration,
+                                progress: progress,
+                                doneCount: doneItems,
+                                totalCount: totalItems,
+                                // GROUP/TASK 바는 진행 상태와 무관하게 고정 기간 색상을 사용
+                                status: '기간 요약',
+                                originalId: node.id
+                            },
+                            isFirstChildOf: isFirstInParent ? parentToCollapse : null
+                        });
+                        if (projectObj) projectObj.barIds.push(node.id);
+                        if (!node.collapsed && node.children) {
+                            flatten(node.children, null, projectObj, currentPath);
                         }
                     } 
                     else if (node.type === 'item') {
@@ -1004,6 +1341,10 @@
                 
                 if (node.type === 'spacer' || node.type === 'dummy') {
                     code += `        Pad :active, ${rowData.seqId}, ${node.start || globalStartStr}, 1d\n`; 
+                } else if (node.type === 'summary') {
+                    let dummyName = (node.name || '').replace(/[:;,]/g, '-').trim();
+                    if (!dummyName) dummyName = '_';
+                    code += `        ${dummyName} :active, ${rowData.seqId}, ${node.start || globalStartStr}, ${parseInt(node.duration)||1}d\n`;
                 } else {
                     let mS = statusMap[node.status] || '';
                     let dummyName = (node.name || '').replace(/[:;,]/g, '-').trim();
@@ -1017,6 +1358,7 @@
         window.updateChart = async () => {
             if (!mermaidContainer) return;
             const savedScrollLeft = scrollViewport ? scrollViewport.scrollLeft : 0;
+            const savedScrollTop = scrollViewport ? scrollViewport.scrollTop : 0;
             const { minD, maxD } = getProjectDateRange();
             
             const todayObj = new Date();
@@ -1027,14 +1369,28 @@
             todayEndObj.setHours(0,0,0,0);
             todayEndObj.setDate(todayEndObj.getDate() + 7);
             
+            const cfg = getViewConfig();
             const actualMinD = minD ? new Date(Math.min(minD.getTime(), todayObj.getTime())) : todayObj;
             const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
-            let fixedWidth = actualMaxD ? (Math.ceil((actualMaxD - actualMinD) / 86400000) + 15) * DAY_WIDTH + LEFT_PADDING : 1200;
+            let fixedWidth = computeChartWidth(actualMinD, actualMaxD);
             mermaidContainer.style.width = `${fixedWidth}px`;
+            mermaidContainer.style.padding = `${cfg.containerPaddingY}px 24px`;
 
             mermaid.initialize({
-                startOnLoad: false, theme: window.isDarkMode ? 'dark' : 'base',
-                gantt: { barHeight: 30, topPadding: TOP_PADDING, leftPadding: LEFT_PADDING, gridLineStartPadding: 35, fontSize: 12, useWidth: fixedWidth, topAxis: true },
+                startOnLoad: false,
+                theme: window.isDarkMode ? 'dark' : 'base',
+                fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', Arial, sans-serif",
+                gantt: {
+                    barHeight: cfg.barHeight,
+                    barGap: cfg.barGap,
+                    topPadding: cfg.topPadding,
+                    leftPadding: LEFT_PADDING,
+                    gridLineStartPadding: 35,
+                    fontSize: cfg.fontSize,
+                    sectionFontSize: cfg.fontSize,
+                    useWidth: fixedWidth,
+                    topAxis: true
+                },
                 securityLevel: 'loose'
             });
 
@@ -1048,7 +1404,7 @@
                 const svgEl = mermaidContainer.querySelector('svg'); if (!svgEl) return;
                 
                 svgEl.style.width = `${fixedWidth}px`; svgEl.setAttribute('width', fixedWidth);
-                svgEl.querySelectorAll('g[id^="axis-bottom"], .bottom-axis, .grid.bottom, [class*="axisIntervals"]:not([id*="top"])').forEach(el => el.remove());
+                svgEl.querySelectorAll('g[id^="axis-bottom"], .bottom-axis, .grid.bottom, [class*="axisIntervals"]:not([id*="top"]), g.today, line.today, .today').forEach(el => el.remove());
                 
                 svgEl.querySelectorAll('text.taskText, text.taskTextOutsideRight, text.taskTextOutsideLeft, g.tasks text').forEach(t => t.remove());
                 
@@ -1069,18 +1425,20 @@
                     }
 
                     bar.style.pointerEvents = 'all';
+                    bar.setAttribute('data-gantt-bar', 'true');
 
-                    if (rowData.node.type === 'item') { 
+                    if (rowData.node.type === 'item') {
                         bar.addEventListener('contextmenu', (e) => {
                             e.preventDefault();
                             e.stopPropagation();
                             openContextMenu(e, origId);
                         });
-                        bar.style.cursor = 'context-menu';
+                        bar.style.cursor = 'grab';
                     }
                     
                     bar.addEventListener('click', (e) => {
                         e.stopPropagation();
+                        if (Date.now() < window._suppressNextBarClickUntil) return;
                         closeContextMenu();
                         if (rowData.node.type === 'summary') {
                             toggleCollapse(origId);
@@ -1089,68 +1447,215 @@
                         }
                     });
                     
-                    if (rowData.node.type === 'summary' || rowData.isFirstChildOf) {
+                    if (rowData.node.type === 'summary') {
                         bar.style.cursor = 'pointer';
-                        if (rowData.isFirstChildOf) bar.setAttribute('title', "상위 접기");
+                        bar.setAttribute('title', rowData.node.collapsed ? '클릭하여 펼치기' : '클릭하여 접기');
+                    } else if (rowData.isFirstChildOf) {
+                        bar.style.cursor = 'pointer';
+                        bar.setAttribute('title', '상위 접기');
                     }
 
                     const bx = parseFloat(bar.getAttribute('x')) || 0;
                     const bw = parseFloat(bar.getAttribute('width')) || 0;
                     const by = parseFloat(bar.getAttribute('y')) || 0;
                     const bh = parseFloat(bar.getAttribute('height')) || 0;
+                    const brx = bar.getAttribute('rx') || '3';
+                    const bry = bar.getAttribute('ry') || '3';
                     
                     const hierarchyStr = rowData.node.hierarchy;
                     const nodeName = rowData.node.name;
 
                     if (rowData.node.type === 'summary') {
-                        const tText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                        tText.setAttribute('x', (bx + bw / 2).toString());
-                        tText.setAttribute('y', (by + bh / 2 + 4).toString());
-                        tText.setAttribute('text-anchor', 'middle');
-                        tText.setAttribute('fill', '#ffffff');
-                        tText.style.fontWeight = '800'; tText.style.fontSize = '11px'; tText.style.pointerEvents = 'none';
-                        tText.textContent = hierarchyStr ? `${hierarchyStr} > ${nodeName}` : nodeName;
-                        svgEl.appendChild(tText);
-                    } else {
-                        if (hierarchyStr) {
-                            const innerText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                            innerText.setAttribute('x', (bx + bw / 2).toString());
-                            innerText.setAttribute('y', (by + bh / 2 + 4).toString());
-                            innerText.setAttribute('text-anchor', 'middle');
-                            innerText.setAttribute('fill', '#1e293b'); 
-                            innerText.style.fontWeight = '800'; innerText.style.fontSize = '10px'; innerText.style.opacity = '0.9'; innerText.style.pointerEvents = 'none';
-                            innerText.textContent = hierarchyStr;
-                            svgEl.appendChild(innerText);
-                        }
-                        const rightText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                        rightText.setAttribute('x', (bx + bw + 10).toString());
-                        rightText.setAttribute('y', (by + bh / 2 + 4).toString());
-                        rightText.setAttribute('text-anchor', 'start');
-                        rightText.setAttribute('fill', window.isDarkMode ? '#cbd5e1' : '#1e293b');
-                        rightText.style.fontWeight = '700'; rightText.style.fontSize = '11px'; rightText.style.pointerEvents = 'none';
-                        rightText.textContent = nodeName;
-                        svgEl.appendChild(rightText);
-                    }
+                        // GROUP / TASK 요약 바는 진행 상태 색상과 연동하지 않고 고정 기간 색상 + 진행율 트랙으로 표시
+                        const isGrp = rowData.node.nodeType === 'group';
+                        const pct = Math.max(0, Math.min(100, Number(rowData.node.progress) || 0));
 
-                    if (rowData.node.status === '지연진행') {
+                        const trackFill = isGrp
+                            ? (window.isDarkMode ? '#78350f' : '#fef3c7')
+                            : (window.isDarkMode ? '#312e81' : '#e0e7ff');
+                        const barStroke = isGrp
+                            ? (window.isDarkMode ? '#fbbf24' : '#d97706')
+                            : (window.isDarkMode ? '#818cf8' : '#4f46e5');
+                        const progressFill = isGrp ? '#f59e0b' : '#6366f1';
+
+                        bar.style.fill = trackFill;
+                        bar.style.stroke = barStroke;
+
+                        if (pct > 0 && bw > 2 && bh > 2) {
+                            const progRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                            progRect.setAttribute('x', (bx + 0.5).toString());
+                            progRect.setAttribute('y', (by + 0.5).toString());
+                            progRect.setAttribute('width', Math.max(1, (bw - 1) * pct / 100).toString());
+                            progRect.setAttribute('height', (bh - 1).toString());
+                            progRect.setAttribute('rx', brx);
+                            progRect.setAttribute('ry', bry);
+                            progRect.style.fill = progressFill;
+                            progRect.style.stroke = 'none';
+                            progRect.style.pointerEvents = 'none';
+                            progRect.setAttribute('data-gantt-bar', 'true');
+                            svgEl.appendChild(progRect);
+                        }
+                    } else if (rowData.node.status === '지연진행') {
+                        // 최종 ITEM만 진행 상태 색상 적용
                         bar.style.fill = '#a3e635'; bar.style.stroke = '#84cc16';
-                    } else if (rowData.node.type === 'summary') {
-                        const isDone = bar.getAttribute('class') && bar.getAttribute('class').includes('done');
-                        let isGrp = false;
-                        const checkGrp = (arr) => arr.forEach(a => { if (a.id === origId && a.type === 'group') isGrp=true; if(a.children) checkGrp(a.children); });
-                        checkGrp(window.treeData);
-                        bar.style.fill = isDone ? '#22c55e' : (isGrp ? '#f59e0b' : '#6366f1');
-                        bar.style.stroke = isDone ? '#16a34a' : (isGrp ? '#d97706' : '#4f46e5');
                     } else {
                         const s = rowData.node.status;
                         const colors = { '시작 전': '#cbd5e1', '진행 중': '#3b82f6', '지연': '#f87171', '완료': '#22c55e' };
                         const strokes = { '시작 전': '#94a3b8', '진행 중': '#2563eb', '지연': '#ef4444', '완료': '#16a34a' };
                         if (colors[s]) { bar.style.fill = colors[s]; bar.style.stroke = strokes[s]; }
                     }
+
+                    if (rowData.node.type === 'summary') {
+                        const isTask = rowData.node.nodeType === 'task';
+                        const pct = Math.max(0, Math.min(100, Number(rowData.node.progress) || 0));
+                        // TASK 바는 상위 GROUP 제목도 함께 표시, GROUP 바는 본인 제목만 표시
+                        const baseLabel = (isTask && hierarchyStr) ? `${hierarchyStr} > ${nodeName}` : nodeName;
+                        const summaryLabel = `${baseLabel} (${pct}%)`;
+                        const tText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        tText.setAttribute('y', (by + bh / 2 + cfg.textOffsetY).toString());
+                        tText.style.fontWeight = '800'; tText.style.fontSize = `${cfg.labelFontSize}px`; tText.style.pointerEvents = 'none';
+                        if (bw >= cfg.minSummaryLabelWidth) {
+                            tText.setAttribute('x', (bx + bw / 2).toString());
+                            tText.setAttribute('text-anchor', 'middle');
+                            tText.setAttribute('fill', window.isDarkMode ? '#f8fafc' : '#0f172a');
+                            tText.style.paintOrder = 'stroke fill';
+                            tText.style.stroke = window.isDarkMode ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)';
+                            tText.style.strokeWidth = '3px';
+                        } else {
+                            tText.setAttribute('x', (bx + bw + cfg.labelGapX).toString());
+                            tText.setAttribute('text-anchor', 'start');
+                            tText.setAttribute('fill', window.isDarkMode ? '#cbd5e1' : '#1e293b');
+                        }
+                        tText.textContent = summaryLabel;
+                        tText.setAttribute('data-gantt-bar', 'true');
+                        svgEl.appendChild(tText);
+                    } else {
+                        // ITEM 제목은 bar 내부에 BOLD 가운데 정렬로 표시
+                        const itemText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        itemText.setAttribute('x', (bx + bw / 2).toString());
+                        itemText.setAttribute('y', (by + bh / 2 + cfg.textOffsetY).toString());
+                        itemText.setAttribute('text-anchor', 'middle');
+                        itemText.setAttribute('fill', window.isDarkMode ? '#f8fafc' : '#0f172a');
+                        itemText.style.fontWeight = '700';
+                        itemText.style.fontSize = `${cfg.labelFontSize}px`;
+                        itemText.style.paintOrder = 'stroke fill';
+                        itemText.style.stroke = window.isDarkMode ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)';
+                        itemText.style.strokeWidth = '2.5px';
+                        itemText.style.pointerEvents = 'none';
+                        itemText.setAttribute('data-gantt-bar', 'true');
+                        itemText.textContent = nodeName;
+                        svgEl.appendChild(itemText);
+
+                        // 최하위 ITEM 바 Drag & Drop 일정 이동 및 좌/우 리사이즈 핸들 등록
+                        if (rowData.node.type === 'item') {
+                            const handleW = Math.min(8, Math.max(4, bw / 4));
+                            const makeHandle = (hx, mode) => {
+                                const hRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                                hRect.setAttribute('x', hx.toString());
+                                hRect.setAttribute('y', by.toString());
+                                hRect.setAttribute('width', handleW.toString());
+                                hRect.setAttribute('height', bh.toString());
+                                hRect.setAttribute('fill', 'transparent');
+                                hRect.setAttribute('data-gantt-bar', 'true');
+                                hRect.style.cursor = 'ew-resize';
+                                hRect.style.pointerEvents = 'all';
+                                hRect.setAttribute('title', mode === 'resize-start' ? '좌측 드래그: 시작일/기간 조절' : '우측 드래그: 기간 조절');
+                                hRect.addEventListener('mousedown', (ev) => startItemBarDrag(ev, origId, mode, bar, itemText, bx, bw));
+                                hRect.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); openContextMenu(ev, origId); });
+                                svgEl.appendChild(hRect);
+                            };
+                            bar.addEventListener('mousedown', (ev) => startItemBarDrag(ev, origId, 'move', bar, itemText, bx, bw));
+                            makeHandle(bx, 'resize-start');
+                            makeHandle(bx + Math.max(0, bw - handleW), 'resize-end');
+                        }
+                    }
                 });
+                window.currentBarMap = barMap;
+
+                // --- 오늘 날짜 세로선 + 상단 "오늘 (M/D)" 배지 (gantt_simple.html 동일 컨셉) ---
+                const todayLocal = parseLocalDate(new Date());
+                const padStartBar = barMap['dummy_global_padding'];
+                const padEndBar = barMap['dummy_global_padding_end'];
+                const padStartWorkD = getFirstWorkingDayOnOrAfter(actualMinD);
+                const padEndWorkD = getFirstWorkingDayOnOrAfter(actualMaxD);
+
+                let pxPerWorkDay = cfg.dayWidth;
+                let todayX = null;
+
+                if (padStartBar && padEndBar && padStartWorkD && padEndWorkD) {
+                    const xStart = parseFloat(padStartBar.getAttribute('x'));
+                    const xEnd = parseFloat(padEndBar.getAttribute('x'));
+                    const wStart = parseFloat(padStartBar.getAttribute('width')) || cfg.dayWidth;
+                    const diffWorkDays = getWorkingDaysCount(padStartWorkD, padEndWorkD) - 1;
+                    if (!isNaN(xStart) && !isNaN(xEnd) && diffWorkDays > 0 && xEnd > xStart) {
+                        pxPerWorkDay = (xEnd - xStart) / diffWorkDays;
+                    } else if (wStart > 0) {
+                        pxPerWorkDay = wStart;
+                    }
+                    if (!isNaN(xStart) && todayLocal) {
+                        let workOffset = 0;
+                        if (todayLocal.getDay() === 0 || todayLocal.getDay() === 6) {
+                            // 주말인 경우 직전 금요일 우측 경계에 표시
+                            const prevFri = shiftWorkingDays(todayLocal, -1);
+                            if (prevFri && prevFri >= padStartWorkD) {
+                                workOffset = getWorkingDaysCount(padStartWorkD, prevFri);
+                            }
+                        } else if (todayLocal >= padStartWorkD) {
+                            workOffset = getWorkingDaysCount(padStartWorkD, todayLocal) - 1;
+                        } else {
+                            workOffset = -(getWorkingDaysCount(todayLocal, padStartWorkD) - 1);
+                        }
+                        todayX = xStart + workOffset * pxPerWorkDay;
+                    }
+                }
+                window.currentPxPerWorkDay = Math.max(1, pxPerWorkDay);
+
+                if (todayX !== null && todayLocal && todayX >= LEFT_PADDING - 5 && todayX <= fixedWidth + 20) {
+                    const svgViewBox = svgEl.viewBox && svgEl.viewBox.baseVal ? svgEl.viewBox.baseVal : null;
+                    const svgH = (svgViewBox && svgViewBox.height > 0) ? svgViewBox.height : (parseFloat(svgEl.getAttribute('height')) || mermaidContainer.offsetHeight || 400);
+                    const todayLabel = `오늘 (${todayLocal.getMonth() + 1}/${todayLocal.getDate()})`;
+                    const badgeW = Math.max(66, todayLabel.length * 7 + 12);
+                    const badgeH = 18;
+
+                    const tg = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                    tg.setAttribute('id', 'today-marker-group');
+                    tg.style.pointerEvents = 'none';
+
+                    const tLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    tLine.setAttribute('x1', todayX.toString());
+                    tLine.setAttribute('y1', (badgeH + 4).toString());
+                    tLine.setAttribute('x2', todayX.toString());
+                    tLine.setAttribute('y2', svgH.toString());
+                    tLine.setAttribute('stroke', '#ef4444');
+                    tLine.setAttribute('stroke-width', '2');
+                    tLine.setAttribute('stroke-opacity', '0.85');
+                    tg.appendChild(tLine);
+
+                    const tBadge = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    tBadge.setAttribute('x', (todayX - badgeW / 2).toString());
+                    tBadge.setAttribute('y', '4');
+                    tBadge.setAttribute('width', badgeW.toString());
+                    tBadge.setAttribute('height', badgeH.toString());
+                    tBadge.setAttribute('rx', '4');
+                    tBadge.setAttribute('ry', '4');
+                    tBadge.setAttribute('fill', '#ef4444');
+                    tg.appendChild(tBadge);
+
+                    const tText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    tText.setAttribute('x', todayX.toString());
+                    tText.setAttribute('y', (4 + badgeH / 2 + 3.5).toString());
+                    tText.setAttribute('text-anchor', 'middle');
+                    tText.setAttribute('fill', '#ffffff');
+                    tText.style.fontSize = '10px';
+                    tText.style.fontWeight = '700';
+                    tText.textContent = todayLabel;
+                    tg.appendChild(tText);
+
+                    svgEl.appendChild(tg);
+                }
 
                 if (labelLayer) labelLayer.innerHTML = '';
-                const containerPadding = 24; 
+                const containerPadding = cfg.containerPaddingY; 
 
                 const bgLayer = document.createElement('div');
                 bgLayer.style.position = 'absolute'; bgLayer.style.left = '0'; bgLayer.style.top = '0';
@@ -1176,6 +1681,7 @@
                         const labelDiv = document.createElement('div');
                         labelDiv.className = 'sticky-project-label';
                         labelDiv.style.top = `${minY + containerPadding}px`; labelDiv.style.height = `${maxY - minY}px`;
+                        labelDiv.style.fontSize = `${cfg.stickyFontSize}px`; labelDiv.style.padding = cfg.stickyPadding;
                         labelDiv.textContent = p.name; labelLayer.appendChild(labelDiv);
                         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
                         line.setAttribute('x1', '0'); line.setAttribute('y1', maxY); line.setAttribute('x2', '100%'); line.setAttribute('y2', maxY);
@@ -1215,7 +1721,7 @@
                             const pE = svgEl.createSVGPoint(); pE.x = rectT.left; pE.y = rectT.top + rectT.height / 2;
                             const svgEnd = pE.matrixTransform(inverseCtm);
                             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                            let dStr = (svgEnd.x >= svgStart.x + 15) ? `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}` : `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y + 12} L ${svgEnd.x - 10} ${svgStart.y + 12} L ${svgEnd.x - 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`;
+                            let dStr = (svgEnd.x >= svgStart.x + 15) ? `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}` : `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`;
                             path.setAttribute('d', dStr); path.setAttribute('stroke', arrowStroke); path.setAttribute('stroke-width', '1.5'); path.setAttribute('fill', 'none'); path.setAttribute('marker-end', 'url(#arrowhead)');
                             svgEl.appendChild(path);
                         }
@@ -1223,12 +1729,22 @@
                 }
                 
                 // 렌더링 후 기존 스크롤 유지 (중앙 정렬을 강제하지 않는 경우)
-                if (window.initialScrollDone && scrollViewport && !window.forceCenterDate) {
+                if (window.initialScrollDone && scrollViewport && !window.forceCenterDate && !window.pendingFocusItemId) {
                     scrollViewport.scrollLeft = savedScrollLeft;
+                    scrollViewport.scrollTop = savedScrollTop;
+                }
+
+                // 접혀 있던 상위 항목을 펼친 뒤 대상 바로 즉시 이동
+                if (window.pendingFocusItemId) {
+                    const targetId = window.pendingFocusItemId;
+                    window.pendingFocusItemId = null;
+                    window.initialScrollDone = true;
+                    window.forceCenterDate = null;
+                    setTimeout(() => scrollToBarById(targetId), 50);
                 }
                 
                 // 특정 날짜(오늘 또는 프로젝트 시작일)를 화면 중앙에 정렬
-                if (!window.initialScrollDone || window.forceCenterDate) {
+                else if (!window.initialScrollDone || window.forceCenterDate) {
                     setTimeout(() => {
                         // targetDateObj: 지정된 날짜가 있으면 그 날짜, 없으면 오늘
                         const targetDateObj = window.forceCenterDate ? new Date(window.forceCenterDate) : new Date();
@@ -1247,10 +1763,10 @@
                         const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
                         
                         const totalWorkDays = getWorkingDaysCount(actualMinD, actualMaxD);
-                        let pxPerDay = DAY_WIDTH;
+                        let pxPerDay = cfg.dayWidth;
                         if (totalWorkDays > 0) {
-                            const fixedWidth = actualMaxD ? (Math.ceil((actualMaxD - actualMinD) / 86400000) + 15) * DAY_WIDTH + LEFT_PADDING : 1200;
-                            pxPerDay = (fixedWidth - LEFT_PADDING - 35) / totalWorkDays;
+                            const scrollFixedWidth = computeChartWidth(actualMinD, actualMaxD);
+                            pxPerDay = (scrollFixedWidth - LEFT_PADDING - 35) / totalWorkDays;
                         }
                         
                         // 차트 시작점(actualMinD)부터 타겟 날짜까지의 작업일수
@@ -1277,6 +1793,107 @@
             }
         };
 
+        function startItemBarDrag(e, itemId, mode, barEl, textEl, origX, origW) {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+
+            const item = getItemById(itemId);
+            if (!item || item.type !== 'item') return;
+
+            const origStartDate = getFirstWorkingDayOnOrAfter(item.start || new Date());
+            const origDuration = Math.max(1, parseInt(item.duration, 10) || 1);
+            const pxPerDay = Math.max(1, window.currentPxPerWorkDay || getViewConfig().dayWidth);
+            const startClientX = e.clientX;
+            const tooltip = document.getElementById('drag-date-tooltip');
+
+            let nextStartDate = new Date(origStartDate);
+            let nextDuration = origDuration;
+            let moved = false;
+
+            barEl.classList.add('gantt-item-dragging');
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
+
+            const updateTooltip = (me) => {
+                if (!tooltip) return;
+                const endD = getWorkEndDate(nextStartDate, nextDuration);
+                const startStr = formatDateToYYYYMMDD(nextStartDate);
+                const endStr = endD ? formatDateToYYYYMMDD(endD) : startStr;
+                tooltip.textContent = `${startStr} ~ ${endStr} (${nextDuration}일)`;
+                tooltip.style.display = 'block';
+                tooltip.style.left = `${me.clientX + 14}px`;
+                tooltip.style.top = `${me.clientY - 28}px`;
+            };
+
+            const onMove = (me) => {
+                const deltaX = me.clientX - startClientX;
+                if (Math.abs(deltaX) > 3) moved = true;
+                const deltaWorkDays = Math.round(deltaX / pxPerDay);
+
+                let previewX = origX;
+                let previewW = origW;
+
+                if (mode === 'move') {
+                    nextStartDate = shiftWorkingDays(origStartDate, deltaWorkDays) || origStartDate;
+                    nextDuration = origDuration;
+                    previewX = origX + deltaWorkDays * pxPerDay;
+                    previewW = origW;
+                } else if (mode === 'resize-start') {
+                    const clampedDelta = Math.min(origDuration - 1, deltaWorkDays);
+                    nextStartDate = shiftWorkingDays(origStartDate, clampedDelta) || origStartDate;
+                    nextDuration = Math.max(1, origDuration - clampedDelta);
+                    previewX = origX + clampedDelta * pxPerDay;
+                    previewW = Math.max(pxPerDay, origW - clampedDelta * pxPerDay);
+                } else if (mode === 'resize-end') {
+                    nextStartDate = origStartDate;
+                    nextDuration = Math.max(1, origDuration + deltaWorkDays);
+                    previewX = origX;
+                    previewW = Math.max(pxPerDay, origW + deltaWorkDays * pxPerDay);
+                }
+
+                barEl.setAttribute('x', previewX.toString());
+                barEl.setAttribute('width', previewW.toString());
+                if (textEl) {
+                    textEl.setAttribute('x', (previewX + previewW / 2).toString());
+                }
+                if (moved) updateTooltip(me);
+            };
+
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                window.removeEventListener('blur', onUp);
+                barEl.classList.remove('gantt-item-dragging');
+                document.body.style.userSelect = '';
+                document.body.style.cursor = '';
+                if (tooltip) tooltip.style.display = 'none';
+
+                if (!moved) return;
+                window._suppressNextBarClickUntil = Date.now() + 250;
+
+                const nextStartStr = formatDateToYYYYMMDD(nextStartDate);
+                const changed = (nextStartStr !== item.start) || (nextDuration !== (parseInt(item.duration, 10) || 1));
+                if (!changed) {
+                    updateChart();
+                    return;
+                }
+
+                item.start = nextStartStr;
+                item.duration = nextDuration;
+
+                // 자동 연동 ON 시 동일 TASK 내 후속 ITEM들을 Working Day 기준으로 자동 연동
+                cascadeFollowingItemsInTask(itemId);
+
+                // renderUI()가 저장 + 사이드바 날짜/기간 + 상위 TASK/GROUP 바 기간 재계산을 일괄 수행
+                renderUI();
+            };
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+            window.addEventListener('blur', onUp);
+        }
+
         window.onload = async () => {
             treeContainer = document.getElementById('tree-container');
             mermaidContainer = document.getElementById('mermaid-graph');
@@ -1284,6 +1901,12 @@
             scrollViewport = document.getElementById('chart-viewport');
             statusNotification = document.getElementById('status-notification');
             contextMenu = document.getElementById('custom-context-menu');
+
+            // 자동 연동 토글 상태 복원 (페이지 전용 localStorage 키)
+            const autoLinkEl = document.getElementById('autoLinkToggle');
+            if (autoLinkEl) {
+                try { autoLinkEl.checked = localStorage.getItem('gantt_auto_link') === '1'; } catch (e) {}
+            }
 
             initEnvModalEvents();
             
@@ -1309,33 +1932,39 @@
                     }
                 }, { passive: false });
 
-                // 마우스 드래그 앤 드롭으로 스크롤 이동
+                // 마우스 드래그로 좌/우 스크롤 이동 (GROUP/TASK/ITEM bar가 표시되지 않는 빈 영역만 허용)
                 let isDraggingScroll = false;
-                let startX;
-                let initialScrollLeft;
+                let startX = 0;
+                let initialScrollLeft = 0;
+
+                const isBarOrOverlayTarget = (target) => {
+                    if (!target || typeof target.closest !== 'function') return false;
+                    return !!target.closest('[data-gantt-bar="true"], rect.task, polygon.task, .sticky-project-label, #custom-context-menu, #fixed-label-layer');
+                };
+
+                const stopDragScroll = () => {
+                    if (isDraggingScroll) {
+                        isDraggingScroll = false;
+                        scrollViewport.style.cursor = 'grab';
+                        document.body.style.userSelect = '';
+                    }
+                };
+
+                scrollViewport.style.cursor = 'grab';
 
                 scrollViewport.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0 || isBarOrOverlayTarget(e.target)) return;
                     isDraggingScroll = true;
                     scrollViewport.style.cursor = 'grabbing';
+                    document.body.style.userSelect = 'none';
                     startX = e.pageX - scrollViewport.offsetLeft;
                     initialScrollLeft = scrollViewport.scrollLeft;
                 });
-                
-                scrollViewport.addEventListener('mouseleave', () => {
-                    if (isDraggingScroll) {
-                        isDraggingScroll = false;
-                        scrollViewport.style.cursor = 'default';
-                    }
-                });
-                
-                scrollViewport.addEventListener('mouseup', () => {
-                    if (isDraggingScroll) {
-                        isDraggingScroll = false;
-                        scrollViewport.style.cursor = 'default';
-                    }
-                });
-                
-                scrollViewport.addEventListener('mousemove', (e) => {
+
+                window.addEventListener('mouseup', stopDragScroll);
+                window.addEventListener('blur', stopDragScroll);
+
+                window.addEventListener('mousemove', (e) => {
                     if (!isDraggingScroll) return;
                     e.preventDefault();
                     const x = e.pageX - scrollViewport.offsetLeft;
@@ -1427,8 +2056,17 @@
             event.target.value = ''; 
         }
         function setViewMode(mode) {
+            if (!VIEW_MODE_CONFIG[mode]) mode = 'day';
             window.currentViewMode = mode;
-            document.querySelectorAll('.view-btn').forEach(b => { b.classList.toggle('active', b.id === `view-${mode}`); b.classList.toggle('bg-white', b.id === `view-${mode}`); });
+            document.querySelectorAll('.view-btn').forEach(b => {
+                const isActive = b.id === `view-${mode}`;
+                b.classList.toggle('active', isActive);
+                b.classList.toggle('bg-white', isActive);
+                b.classList.toggle('shadow-sm', isActive);
+                b.classList.toggle('text-slate-800', isActive);
+                b.classList.toggle('text-slate-500', !isActive);
+            });
+            window.forceCenterDate = new Date();
             updateChart();
         }
         function downloadChartImage() {

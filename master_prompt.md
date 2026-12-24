@@ -66,6 +66,11 @@
   - 비스크롤 래퍼(`#ganttViewport`)가 아닌 실제 `overflow-x-auto` 스크롤 컨테이너(`#ganttBody`)의 `scrollLeft`를 제어해야 하며, 초기 자동 스크롤(`today` 이동) 역시 `#ganttBody`를 대상으로 실행한다.
   - 상단 헤더(`#ganttHeaderWrapper`)와 `#ganttBody` 빈 영역(단, `.gantt-bar` 및 입력 컨트롤 제외)에서 `mousedown`을 받아 `window` 기준 `mousemove`/`mouseup`/`blur`로 추적한다.
   - 드래그 중에는 `scrollBehavior = 'auto'`, `userSelect = 'none'`을 임시 적용하고, `body`의 CSS `zoom` 배율(`parseFloat(getComputedStyle(document.body).zoom) || 1`)을 보정하며, `syncHeaderScroll(ganttBody)`를 즉시 호출해 헤더와 본문을 동시에 패닝한다.
+- 계층형 간트 차트 보기·자동 일정·요약 바 규칙:
+  - **일간/주간/월간 스케일링**: 보기 모드별로 가로 픽셀 폭(`dayWidth`)과 세로 막대 높이·간격(`barHeight`, `barGap`, 패딩, 폰트)을 함께 조절해 주간/월간 선택 시 더 많은 ITEM을 한 화면에 표시한다.
+  - **Working Day 자동 일정 지정**: `TASK` 하위에 새 `ITEM` 추가 시 기존 하위 `ITEM` 중 가장 마지막 완료일 다음 **Working Day(토/일 제외)**를 시작일로 자동 지정한다.
+  - **상위 요약 바 유지 기능 (Expanded Summary Header Bar)**: `GROUP` 및 `TASK`를 펼친 상태에서도 상위 바(기간: 소속 `ITEM`의 최초 시작일 ~ 최종 완료일, 진행율: 완료 `ITEM` / 전체 `ITEM` × 100)를 유지하고 바로 아래에 하위 노드를 렌더링한다.
+  - **계층별 색상 분리**: `GROUP`(Amber 고정), `TASK`(Indigo 고정) 바는 진행 상태 색상과 연동하지 않고 기간·진행율 표시용 고정 색상을 사용하며, **최종 `ITEM` 바에만 진행 상태 색상**(`시작 전`/`진행 중`/`지연`/`지연진행`/`완료`)을 적용한다.
 
 6. 데스크톱 배포 및 사내 보안 프로그램 부하 최소화 (Tauri v2 + Rust 네이티브 단일 `.exe`)
 - 번들 Chromium/Node.js DLL이 없는 **Tauri v2 + Rust 단일 네이티브 실행 파일(`PMBOK Manager.exe`)**로 배포한다.
@@ -99,7 +104,7 @@ PMBOK_PC_Work/
 ├── tailwind-cdn.js           # 로컬 오프라인 Tailwind 런타임
 ├── sortable.min.js           # 로컬 오프라인 SortableJS
 ├── mermaid.min.js            # 로컬 오프라인 Mermaid
-├── *.json                    # 기본 폴백 JSON (컴파일 시 include_bytes!로 임베딩)
+├── index.json                # 런처 기본 폴백 JSON (컴파일 시 include_bytes! 임베딩; default*.json / calender_sticky.json은 .gitignore 제외)
 ├── scripts/
 │   └── build-desktop.mjs     # 무의존성 Tauri v2 + Rust 릴리스 빌드 및 패키징 스크립트
 ├── src-tauri/
@@ -121,6 +126,7 @@ PMBOK_PC_Work/
 │   └── PMBOK_Manager_App/
 │       └── PMBOK Manager.exe # 폴더형 배포 (사용자 *.json 보존)
 ├── package.json              # 무의존성 npm 실행 스크립트 래퍼
+├── README.md                 # 프로젝트 소개 및 실행/빌드 가이드
 └── master_prompt.md          # 본 가이드 문서
 ```
 
@@ -177,6 +183,44 @@ PMBOK_PC_Work/
    - Electron / Node 런타임: `main.js`, `server.js`, `server.bat`, `package-lock.json`, `node_modules/`
    - 이전 빌드 / 리소스 디렉터리: `dist/` (임시 스테이징 포함), `build/` (`src-tauri/icons/`로 이관 완료)
    - 미참조 레거시 스크립트 및 메뉴 아이콘 PNG(10종): `create_icons.py`, `extract_ppt.py`, `replace_icons.js`, `test_icon.js`, `test_svg.js`, `calender_icon.png`, `flow_etc_icon.png`, `flow_icon.png`, `gantt_icon.png`, `gantt_simple_icon.png`, `glist_icon.png`, `list_icon.png`, `memo_icon.png`, `vv_icon.png`, `wscrum_icon.png`
+
+---
+
+## 📝 고도화 진행 내역 (2026-12-24 — `gantt.html`, 오프라인 검증, `README.md`)
+
+1. **`gantt.html` 일간 / 주간 / 월간 보기 스케일링 (`VIEW_MODE_CONFIG`)**
+   - 기존 고정 `DAY_WIDTH = 25`, `barHeight = 30`을 모드별 설정으로 분리해 가로 시간 폭과 세로 행 간격을 동시에 조절했습니다.
+   - `day`: `25px/일`, 막대 `30px` / 간격 `4px` (행 피치 `34px`, 최소 폭 `1000px`, `%m-%d` / `1day`)
+   - `week`: `10px/일`, 막대 `22px` / 간격 `3px` (행 피치 `25px`, 최소 폭 `720px`, `%m-%d` / `1week`)
+   - `month`: `3.8px/일`, 막대 `16px` / 간격 `2px` (행 피치 `18px`, 최소 폭 `540px`, `%Y-%m` / `1month`)
+   - 365일 프로젝트 기준 가로 폭: 일간 `9,650px` → 주간 `3,950px` → 월간 **`1,594px`**, 세로 `600px` 내 표시 행: 약 `17` → `24` → `33`개
+   - 상하 패딩, 좌측 고정 프로젝트 라벨 크기, 의존성 화살표 루프 오프셋(`16`/`12`/`9px`), 활성 버튼 스타일(`shadow-sm`)을 동기화하고 모드 전환 시 오늘 날짜 기준으로 중앙 정렬합니다.
+2. **100% 오프라인 내재화 점검 및 보강**
+   - 전체 12개 `.html` 및 로컬 JS 라이브러리(`tailwind-cdn.js`, `sortable.min.js`, `mermaid.min.js`), `src-tauri/` 점검 결과 외부 CDN·웹 폰트·외부 아이콘 참조 **0건**
+   - `glist.html`(30/30), `list.html`(16/16)의 `data-lucide` 및 `<symbol>` 아이콘 로컬 정의 누락 **0건**
+   - `gantt.html` `body` 및 Mermaid `fontFamily`에 Windows 오프라인 한글 폰트(`'Malgun Gothic'`) 스택을 명시
+3. **`TASK` 하위 `ITEM` 추가 시 Working Day 기반 시작일 자동 지정**
+   - 로컬 자정 날짜 유틸리티(`parseLocalDate`, `getWorkEndDate`, `getNextWorkingDay`, `getFirstWorkingDayOnOrAfter`)로 UTC/KST `+9시간` 오차와 주말(토/일)을 제거
+   - `addChild()`에서 `TASK` 아래 `ITEM`을 추가하면 기존 하위 `ITEM` 중 가장 마지막 완료일 다음 **Working Day**를 시작일로 자동 지정 (하위 `ITEM`이 없으면 오늘 기준 가장 가까운 Working Day)
+4. **상위 요약 바 유지 기능 (Expanded Summary Header Bar)**
+   - **`GROUP` 및 `TASK`를 펼친 상태에서도 상위 바를 계속 표시**하고, 그 바로 아래에 하위 노드(`TASK`/`ITEM`)를 렌더링하도록 `generateMermaidCode()`를 개선
+   - 바 범위: 소속 `ITEM`의 최초 시작일 ~ 가장 마지막 `ITEM`의 완료일 (`getWorkingDaysCount` 기준 Mermaid `excludes weekends`와 일치)
+   - 진행율 표시: 완료 `ITEM` / 전체 `ITEM` × 100 (`getNodeMetrics(node)`로 사이드바 `GROUP`/`TASK` 행 `(MM/DD ~ MM/DD · XX%)` 및 차트 바 오버레이에 일관 적용)
+   - 바 클릭으로 접기/펼치기 지원 (펼치기/접기 시 오늘 날짜로 강제 이동하지 않고 현재 `scrollLeft`/`scrollTop` 위치 유지, 좌측 WBS에서는 자식이 많아도 제목 행 `:scope > .item-row` 기준 상단 정렬 + 하이라이트)
+   - 바 라벨: **`GROUP명 (XX%)`**, **`GROUP명 > TASK명 (XX%)`**, **`ITEM명` (바 내부 BOLD 가운데 정렬)**으로 표시하고 `paint-order: stroke fill` 외곽선으로 가독성 확보 (좁은 요약 바는 우측 배치)
+   - **WBS 아이콘 클릭 이동**: 좌측 WBS의 `GROUP`/`TASK`/`ITEM` 제목 앞 아이콘 클릭 시 해당 바로 부드럽게 가로/세로 이동하고, 이중 강조 테두리(halo + `#ec4899` pulse ring, `2.5초`)로 선택된 바를 명확히 표시 (`focusChartItem`, 접힌 상위 항목 자동 펼침 지원)
+   - **빈 영역 전용 드래그 패닝**: 실시간 간트 차트 뷰 좌/우 드래그 스크롤은 `GROUP`/`TASK`/`ITEM` 바(`data-gantt-bar="true"`, `rect.task`, `polygon.task`) 및 고정 라벨·컨텍스트 메뉴가 아닌 빈 영역에서 좌클릭 시에만 동작 (`window` `mousemove`/`mouseup`/`blur` 추적)
+   - **오늘 날짜 세로선 + `오늘 (M/D)` 배지 (`gantt_simple.html` 통일)**: Mermaid 더미 패딩 바의 실제 렌더 좌표(`xStart`, `xEnd`)로 Working Day 스케일을 역산해 빨간 세로선과 상단 `오늘 (M/D)` 배지를 1:1 정밀 표시
+   - **최하위 `ITEM` Drag & Drop 일정 조절 + `자동 연동` 토글 (`gantt_simple.html` 통일)**: `ITEM` 바 본체 드래그(이동) 및 좌/우 끝 핸들 드래그(시작일·기간 리사이즈) 시 실시간 날짜 툴팁을 표시하며, 드롭 시 상위 `TASK`·`GROUP` 기간 바가 자동 연동. 헤더 `자동 연동` 체크박스(`gantt_auto_link` 키 격리 저장) 활성화 시 같은 `TASK` 내 후속 `ITEM` 일정이 Working Day 기준으로 자동 연쇄 이동(사이드바 날짜/기간 편집 시에도 동일 적용)
+5. **계층별 색상 분리 (`GROUP`/`TASK` 고정 기간 색상, `ITEM`만 상태 색상)**
+   - `GROUP` 바: **Amber 고정** (라이트 트랙 `#fef3c7` / 다크 트랙 `#78350f`, 진행 채움 `#f59e0b`, 테두리 `#d97706` / `#fbbf24`)
+   - `TASK` 바: **Indigo 고정** (라이트 트랙 `#e0e7ff` / 다크 트랙 `#312e81`, 진행 채움 `#6366f1`, 테두리 `#4f46e5` / `#818cf8`)
+   - Mermaid 요약 바 상태는 항상 `active`로 전달해 `100%` 완료 시에도 녹색/적색으로 변하지 않도록 고정하고, **최종 `ITEM` 바**에만 진행 상태 색상(`시작 전`, `진행 중`, `지연`, `지연진행`, `완료`)을 적용
+6. **`README.md` 작성 및 런타임 JSON 규칙 현행화**
+   - 프로젝트 개요, 12개 모듈, `gantt.html` 고도화 기능, 디렉터리 구조, 실행/빌드/테스트 방법, `git-pull`/`git-push` 스킬을 담은 `README.md` 추가
+   - `default*.json` 및 `calender_sticky.json`은 `.gitignore` 처리 및 `include_bytes!` 임베딩 제거 완료 (`index.json` 폴백만 유지)
+7. **`View` 메뉴 단축키 WebView2 IPC 바인딩 수정 (`src-tauri/src/lib.rs`)**
+   - `initialization_script`에서 캡처링 `keydown` 리스너(`Ctrl+0`/`Numpad0`, `Ctrl+=`/`+`/`NumpadAdd`, `Ctrl+-`/`_`/`NumpadSubtract`, `F5`, `F11`, `F12`)를 `view_action` Tauri IPC 명령으로 연결해 Windows WebView2에서도 네이티브 메뉴 단축키가 100% 동일하게 동작하도록 보장
 
 ---
 
