@@ -221,6 +221,10 @@ PMBOK_PC_Work/
    - `default*.json` 및 `calender_sticky.json`은 `.gitignore` 처리 및 `include_bytes!` 임베딩 제거 완료 (`index.json` 폴백만 유지)
 7. **`View` 메뉴 단축키 WebView2 IPC 바인딩 수정 (`src-tauri/src/lib.rs`)**
    - `initialization_script`에서 캡처링 `keydown` 리스너(`Ctrl+0`/`Numpad0`, `Ctrl+=`/`+`/`NumpadAdd`, `Ctrl+-`/`_`/`NumpadSubtract`, `F5`, `F11`, `F12`)를 `view_action` Tauri IPC 명령으로 연결해 Windows WebView2에서도 네이티브 메뉴 단축키가 100% 동일하게 동작하도록 보장
+8. **`glist.html` / `list.html` `저장하기` 무반응 버그 수정 및 네이티브 저장 대화상자 연동**
+   - 원인: 분리된(detached) `<a>` 요소 + 즉시 `URL.revokeObjectURL(url)` 호출이 WebView2에서 조용히 무시되고 피드백 토스트도 없었음
+   - 해결: `src-tauri/src/folder_dialog.rs`에 무의존성 Win32 `GetSaveFileNameW` 네이티브 저장 대화상자(`show_save_file_dialog`, `last_save_dir` 기억, 파일명 살균)를 추가하고, `desktop_save_file` IPC 명령 및 `window.__PMBOK_SAVE_FILE__` 헬퍼를 연동
+   - `glist.html`/`list.html`: Tauri 네이티브 저장 대화상자 → `showSaveFilePicker` → DOM 연결 `<a download>` + 5초 지연 `URL.revokeObjectURL` 3단계 폴백 및 결과 토스트(`✅ 저장 완료` / `⚠️ 저장 실패`) 적용
 
 ---
 

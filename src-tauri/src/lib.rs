@@ -2,6 +2,7 @@ pub mod api;
 pub mod folder_dialog;
 pub mod state;
 
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{
@@ -10,7 +11,9 @@ use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
-use crate::folder_dialog::{open_folder_in_explorer, pick_folder_dialog};
+use crate::folder_dialog::{
+    open_folder_in_explorer, pick_folder_dialog, show_save_file_dialog, FileFilter,
+};
 use crate::state::AppState;
 
 const NAV_ITEMS: &[(&str, &str, &str)] = &[
@@ -110,12 +113,32 @@ fn build_init_script(api_base: &str) -> String {
   if (!window.__PMBOK_SHORTCUTS_BOUND__) {{
     window.__PMBOK_SHORTCUTS_BOUND__ = true;
 
+    function getTauriInvoke() {{
+      return (
+        (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) ||
+        (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) ||
+        null
+      );
+    }}
+
+    window.__PMBOK_SAVE_FILE__ = async function(defaultFilename, textContent, filterName, extensions) {{
+      const invoke = getTauriInvoke();
+      if (!invoke) return null;
+      return await invoke('desktop_save_file', {{
+        request: {{
+          defaultFilename: String(defaultFilename || 'export.json'),
+          title: '파일 저장',
+          textContent: String(textContent ?? ''),
+          filters: filterName && Array.isArray(extensions) && extensions.length > 0
+            ? [{{ name: filterName, extensions: extensions }}]
+            : [{{ name: 'JSON Files', extensions: ['json'] }}]
+        }}
+      }});
+    }};
+
     function invokeViewAction(action) {{
       try {{
-        const invoke =
-          (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) ||
-          (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) ||
-          null;
+        const invoke = getTauriInvoke();
         if (invoke) {{
           invoke('view_action', {{ action: action }});
         }}
@@ -308,6 +331,138 @@ fn execute_view_action(window: &WebviewWindow, state: &Arc<AppState>, action: &s
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveFileFilterInput {
+    name: String,
+    extensions: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveFileRequest {
+    default_filename: String,
+    #[serde(default)]
+    title: Option<String>,
+    text_content: String,
+    #[serde(default)]
+    filters: Vec<SaveFileFilterInput>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveFileResult {
+    ok: bool,
+    canceled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    saved_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[tauri::command]
+async fn desktop_save_file(
+    window: WebviewWindow,
+    state: State<'_, Arc<AppState>>,
+    request: SaveFileRequest,
+) -> Result<SaveFileResult, String> {
+    #[cfg(target_os = "windows")]
+    let owner_hwnd: isize = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    #[cfg(not(target_os = "windows"))]
+    let owner_hwnd: isize = {
+        let _ = &window;
+        0
+    };
+
+    let dialog_title = request
+        .title
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "파일 저장".to_string());
+    let default_filename = request.default_filename.clone();
+    let initial_dir = state.get_last_save_dir();
+    let filters: Vec<FileFilter> = request
+        .filters
+        .into_iter()
+        .map(|f| FileFilter {
+            name: f.name,
+            extensions: f.extensions,
+        })
+        .collect();
+
+    let picked = tokio::task::spawn_blocking(move || {
+        show_save_file_dialog(
+            owner_hwnd,
+            &dialog_title,
+            &default_filename,
+            initial_dir.as_ref(),
+            &filters,
+        )
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실행 오류: {e}"))?;
+
+    let target_path = match picked {
+        Ok(Some(path)) => path,
+        Ok(None) => {
+            return Ok(SaveFileResult {
+                ok: false,
+                canceled: true,
+                saved_path: None,
+                file_name: None,
+                error: None,
+            });
+        }
+        Err(err) => {
+            return Ok(SaveFileResult {
+                ok: false,
+                canceled: false,
+                saved_path: None,
+                file_name: None,
+                error: Some(err),
+            });
+        }
+    };
+
+    if let Some(parent) = target_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(e) = tokio::fs::create_dir_all(parent).await {
+                return Ok(SaveFileResult {
+                    ok: false,
+                    canceled: false,
+                    saved_path: None,
+                    file_name: None,
+                    error: Some(format!("저장 폴더를 생성할 수 없습니다: {e}")),
+                });
+            }
+            state.set_last_save_dir(parent.to_path_buf());
+        }
+    }
+
+    if let Err(e) = tokio::fs::write(&target_path, request.text_content.as_bytes()).await {
+        return Ok(SaveFileResult {
+            ok: false,
+            canceled: false,
+            saved_path: None,
+            file_name: None,
+            error: Some(format!("파일 저장에 실패했습니다: {e}")),
+        });
+    }
+
+    let file_name = target_path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned());
+    Ok(SaveFileResult {
+        ok: true,
+        canceled: false,
+        saved_path: Some(target_path.to_string_lossy().into_owned()),
+        file_name,
+        error: None,
+    })
+}
+
 #[tauri::command]
 fn view_action(window: WebviewWindow, state: State<'_, Arc<AppState>>, action: String) {
     let state_arc: Arc<AppState> = Arc::clone(&state);
@@ -453,7 +608,7 @@ pub fn run() {
             }
         }))
         .manage(app_state)
-        .invoke_handler(tauri::generate_handler![view_action])
+        .invoke_handler(tauri::generate_handler![view_action, desktop_save_file])
         .on_menu_event(|app, event| {
             handle_menu_event(app, event.id().as_ref());
         })

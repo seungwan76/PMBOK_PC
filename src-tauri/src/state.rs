@@ -6,6 +6,7 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub struct AppState {
     default_data_dir: PathBuf,
     data_dir: RwLock<PathBuf>,
+    last_save_dir: Mutex<Option<PathBuf>>,
     api_base_url: RwLock<String>,
     current_zoom: Mutex<f64>,
 }
@@ -14,6 +15,7 @@ impl AppState {
     pub fn new(default_data_dir: PathBuf) -> Self {
         Self {
             data_dir: RwLock::new(default_data_dir.clone()),
+            last_save_dir: Mutex::new(None),
             default_data_dir,
             api_base_url: RwLock::new(String::new()),
             current_zoom: Mutex::new(1.0),
@@ -71,5 +73,19 @@ impl AppState {
     pub fn adjust_zoom(&self, delta: f64) -> f64 {
         let next = self.get_zoom() + delta;
         self.set_zoom(next)
+    }
+
+    pub fn get_last_save_dir(&self) -> Option<PathBuf> {
+        self.last_save_dir
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .or_else(|| Some(self.get_data_dir()))
+    }
+
+    pub fn set_last_save_dir(&self, dir: PathBuf) {
+        if let Ok(mut guard) = self.last_save_dir.lock() {
+            *guard = Some(dir);
+        }
     }
 }
