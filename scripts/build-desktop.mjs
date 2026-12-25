@@ -100,6 +100,15 @@ function stageFrontendAssets() {
     fs.copyFileSync(path.join(root, name), path.join(stagingDir, name));
   }
 
+  const cssFiles = entries
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.css'))
+    .map((e) => e.name)
+    .sort();
+
+  for (const name of cssFiles) {
+    fs.copyFileSync(path.join(root, name), path.join(stagingDir, name));
+  }
+
   for (const lib of LOCAL_JS_LIBS) {
     const src = path.join(root, lib);
     if (!fs.existsSync(src)) {
@@ -108,7 +117,7 @@ function stageFrontendAssets() {
     fs.copyFileSync(src, path.join(stagingDir, lib));
   }
 
-  console.log(`  Staged ${htmlFiles.length} HTML pages and ${LOCAL_JS_LIBS.length} JS libraries into dist/`);
+  console.log(`  Staged ${htmlFiles.length} HTML pages, ${cssFiles.length} CSS files, and ${LOCAL_JS_LIBS.length} JS libraries into dist/`);
 }
 
 function cleanAppFolderPreservingUserJson(appFolder) {

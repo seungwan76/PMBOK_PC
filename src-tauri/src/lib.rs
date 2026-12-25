@@ -149,8 +149,10 @@ fn build_init_script(api_base: &str) -> String {
       'keydown',
       function(e) {{
         const ctrlOrCmd = e.ctrlKey || e.metaKey;
-        const code = e.code || '';
         const key = e.key || '';
+        // Fast-path: immediately skip Backspace, IME, and normal typing keys
+        if (!ctrlOrCmd && key !== 'F5' && key !== 'F11' && key !== 'F12') return;
+        const code = e.code || '';
 
         if (!ctrlOrCmd && !e.altKey && !e.shiftKey && key === 'F11') {{
           if (e.repeat) return;
@@ -293,6 +295,16 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(app, &[&nav_submenu, &data_submenu, &view_submenu])
 }
 
+fn is_gantt_page(window: &WebviewWindow) -> bool {
+    window
+        .url()
+        .map(|u| {
+            let p = u.path().to_ascii_lowercase();
+            p.ends_with("/gantt.html") || p == "gantt.html"
+        })
+        .unwrap_or(false)
+}
+
 fn execute_view_action(window: &WebviewWindow, state: &Arc<AppState>, action: &str) -> bool {
     match action {
         "view_reload" => {
@@ -308,18 +320,39 @@ fn execute_view_action(window: &WebviewWindow, state: &Arc<AppState>, action: &s
             true
         }
         "view_zoom_reset" => {
-            let z = state.set_zoom(1.0);
-            let _ = window.set_zoom(z);
+            if is_gantt_page(window) {
+                let _ = window.set_zoom(state.set_zoom(1.0));
+                let _ = window.eval(
+                    "if (typeof window.__PMBOK_CHART_ZOOM__ === 'function') window.__PMBOK_CHART_ZOOM__('reset');",
+                );
+            } else {
+                let z = state.set_zoom(1.0);
+                let _ = window.set_zoom(z);
+            }
             true
         }
         "view_zoom_in" => {
-            let z = state.adjust_zoom(0.1);
-            let _ = window.set_zoom(z);
+            if is_gantt_page(window) {
+                let _ = window.set_zoom(state.set_zoom(1.0));
+                let _ = window.eval(
+                    "if (typeof window.__PMBOK_CHART_ZOOM__ === 'function') window.__PMBOK_CHART_ZOOM__('in');",
+                );
+            } else {
+                let z = state.adjust_zoom(0.1);
+                let _ = window.set_zoom(z);
+            }
             true
         }
         "view_zoom_out" => {
-            let z = state.adjust_zoom(-0.1);
-            let _ = window.set_zoom(z);
+            if is_gantt_page(window) {
+                let _ = window.set_zoom(state.set_zoom(1.0));
+                let _ = window.eval(
+                    "if (typeof window.__PMBOK_CHART_ZOOM__ === 'function') window.__PMBOK_CHART_ZOOM__('out');",
+                );
+            } else {
+                let z = state.adjust_zoom(-0.1);
+                let _ = window.set_zoom(z);
+            }
             true
         }
         "view_fullscreen" => {
@@ -476,6 +509,10 @@ fn handle_menu_event(app: &AppHandle, menu_id: &str) {
     let state = app.state::<Arc<AppState>>();
 
     if let Some((_, _, page)) = NAV_ITEMS.iter().find(|(id, _, _)| *id == menu_id) {
+        if *page == "gantt.html" {
+            // Keep gantt.html page UI at 100% so zoom only affects chart bars
+            let _ = window.set_zoom(state.set_zoom(1.0));
+        }
         let encoded = serde_json::to_string(page).unwrap_or_else(|_| "\"index.html\"".to_string());
         let _ = window.eval(format!("window.location.href = {encoded};"));
         return;

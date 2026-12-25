@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Professional Project Gantt Chart Tool</title>
-    <script src="./tailwind-cdn.js"></script>
+    <link rel="stylesheet" href="./gantt-tailwind.css">
     <script src="./mermaid.min.js"></script>
     
 
@@ -18,6 +18,11 @@
             overflow: hidden; 
             display: flex;
             flex-direction: column;
+        }
+
+        #wbs-sidebar,
+        #chart-viewport {
+            contain: layout style;
         }
 
         .chart-scroll-container {
@@ -64,7 +69,6 @@
             box-sizing: border-box;
             padding: 10px;
             box-shadow: 2px 0 5px rgba(0,0,0,0.03);
-            transition: top 0.1s, height 0.1s;
             overflow: hidden;
             word-break: break-all;
             line-height: 1.2;
@@ -306,9 +310,24 @@
         window.treeData = [];
         window.initialScrollDone = false; // 최초 스크롤 플래그 추가
         window.currentBarMap = {};
+        window.currentChartLabels = { items: new Map(), summaries: new Map(), projects: new Map() };
         window.pendingFocusItemId = null;
         window.currentPxPerWorkDay = 25;
+        window.ganttChartZoom = 1.0;
+        try {
+            const savedZoom = parseFloat(localStorage.getItem('gantt_chart_zoom'));
+            if (!isNaN(savedZoom) && savedZoom >= 0.5 && savedZoom <= 2.5) {
+                window.ganttChartZoom = Math.round(savedZoom * 100) / 100;
+            }
+        } catch (e) {}
+        window._ganttSvgMetrics = null;
         window._suppressNextBarClickUntil = 0;
+        window._mermaidInitializedTheme = null;
+        let _chartRendering = false;
+        let _chartRenderPending = false;
+        let _mermaidUidCounter = 0;
+        let _saveLocalTimeout = null;
+        let _saveLocalDirty = false;
 
         // 이미지 모달 상태 변수
         let envModalState = {
@@ -367,14 +386,14 @@
             day: {
                 dayWidth: 25,
                 minWidth: 1000,
-                barHeight: 30,
+                barHeight: 27,
                 barGap: 4,
                 topPadding: 70,
                 containerPaddingY: 24,
                 fontSize: 12,
-                labelFontSize: 11,
+                labelFontSize: 12.1,
                 innerFontSize: 10,
-                textOffsetY: 4,
+                textOffsetY: 4.2,
                 labelGapX: 10,
                 stickyFontSize: 13,
                 stickyPadding: '10px',
@@ -387,14 +406,14 @@
             week: {
                 dayWidth: 10,
                 minWidth: 720,
-                barHeight: 22,
+                barHeight: 19.8,
                 barGap: 3,
                 topPadding: 58,
                 containerPaddingY: 16,
                 fontSize: 11,
-                labelFontSize: 10,
+                labelFontSize: 11,
                 innerFontSize: 9,
-                textOffsetY: 3.5,
+                textOffsetY: 3.85,
                 labelGapX: 8,
                 stickyFontSize: 12,
                 stickyPadding: '6px',
@@ -407,14 +426,14 @@
             month: {
                 dayWidth: 3.8,
                 minWidth: 540,
-                barHeight: 16,
+                barHeight: 14.4,
                 barGap: 2,
                 topPadding: 50,
                 containerPaddingY: 12,
                 fontSize: 10,
-                labelFontSize: 9,
+                labelFontSize: 9.9,
                 innerFontSize: 8,
-                textOffsetY: 3,
+                textOffsetY: 3.3,
                 labelGapX: 6,
                 stickyFontSize: 11,
                 stickyPadding: '4px',
@@ -461,9 +480,10 @@
             const barCenterX = (barRect.left - vpRect.left) + scrollViewport.scrollLeft + barRect.width / 2;
             const barCenterY = (barRect.top - vpRect.top) + scrollViewport.scrollTop + barRect.height / 2;
 
-            // 좌측 고정 프로젝트 라벨(150px)을 제외한 차트 영역의 중앙에 대상 바를 배치
-            const visibleChartWidth = Math.max(200, vpRect.width - LEFT_PADDING);
-            const targetLeft = Math.max(0, barCenterX - (LEFT_PADDING + visibleChartWidth / 2));
+            // 좌측 고정 프로젝트 라벨(줌 배율 반영)을 제외한 차트 영역의 중앙에 대상 바를 배치
+            const scaledLeftPad = LEFT_PADDING * (window.ganttChartZoom || 1);
+            const visibleChartWidth = Math.max(200, vpRect.width - scaledLeftPad);
+            const targetLeft = Math.max(0, barCenterX - (scaledLeftPad + visibleChartWidth / 2));
             const targetTop = Math.max(0, barCenterY - vpRect.height / 2);
 
             scrollViewport.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
@@ -522,6 +542,27 @@
                 treeRow.classList.add('highlight-focus');
                 setTimeout(() => treeRow.classList.remove('highlight-focus'), 2000);
             }
+            return true;
+        }
+
+        function highlightTreeItem(id) {
+            if (!treeContainer) return false;
+            if (window._treeHighlightTimer) {
+                clearTimeout(window._treeHighlightTimer);
+                window._treeHighlightTimer = null;
+            }
+            treeContainer.querySelectorAll('.item-row.highlight-focus').forEach(el => el.classList.remove('highlight-focus'));
+            const row = document.querySelector(`#tree-node-${id} > .item-row`);
+            if (!row) return false;
+            const containerRect = treeContainer.getBoundingClientRect();
+            const rowRect = row.getBoundingClientRect();
+            const targetTop = Math.max(0, treeContainer.scrollTop + (rowRect.top - containerRect.top) - (treeContainer.clientHeight / 2) + (rowRect.height / 2));
+            treeContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+            row.classList.add('highlight-focus');
+            window._treeHighlightTimer = setTimeout(() => {
+                row.classList.remove('highlight-focus');
+                window._treeHighlightTimer = null;
+            }, 2500);
             return true;
         }
 
@@ -596,7 +637,33 @@
             return cur;
         }
 
-        function getNodeMetrics(node) {
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function sanitizeMermaidLabel(value) {
+            const cleaned = String(value ?? '')
+                .replace(/[\r\n]+/g, ' ')
+                .replace(/[:;,#\[\]<>]/g, '-')
+                .trim();
+            return cleaned || '_';
+        }
+
+        function normalizeItemName(value) {
+            return String(value ?? '')
+                .replace(/\s*\(\d+일\)$/, '')
+                .replace(/\s*\(\d{2}\.\d{2}\s*~\s*\d{2}\.\d{2}\)$/, '');
+        }
+
+        function getNodeMetrics(node, cache = null) {
+            if (cache && node && node.id && cache.has(node.id)) {
+                return cache.get(node.id);
+            }
             let minD = null, maxD = null, totalItems = 0, doneItems = 0;
             const walk = (items) => {
                 if (!Array.isArray(items)) return;
@@ -611,13 +678,20 @@
                             if (s && (!minD || s < minD)) minD = s;
                             if (e && (!maxD || e > maxD)) maxD = e;
                         }
+                    } else if (i.children && cache && i.id) {
+                        const childM = getNodeMetrics(i, cache);
+                        totalItems += childM.totalItems;
+                        doneItems += childM.doneItems;
+                        if (childM.minD && (!minD || childM.minD < minD)) minD = childM.minD;
+                        if (childM.maxD && (!maxD || childM.maxD > maxD)) maxD = childM.maxD;
+                        return;
                     }
                     if (i.children) walk(i.children);
                 });
             };
             walk(node ? node.children : []);
             const progress = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
-            return {
+            const result = {
                 minD,
                 maxD,
                 totalItems,
@@ -625,6 +699,10 @@
                 allDone: totalItems > 0 && doneItems === totalItems,
                 progress
             };
+            if (cache && node && node.id) {
+                cache.set(node.id, result);
+            }
+            return result;
         }
 
         function getProjectDateRange() {
@@ -911,7 +989,7 @@
         }
 
         // --- 5. 렌더링 및 트리 동작 함수 ---
-        function renderTree(data, level = 0) {
+        function renderTree(data, level = 0, metricsCache = new Map()) {
             if (!data || !Array.isArray(data)) return '';
             return data.map((item, index) => {
                 if (!item) return '';
@@ -927,7 +1005,7 @@
                     nameStyle = isDark ? "color: #fbbf24 !important; font-weight: 700;" : "color: #d97706 !important; font-weight: 700;";
                     
                     if (hasChildren) {
-                        const { minD, maxD, progress } = getNodeMetrics(item);
+                        const { minD, maxD, progress } = getNodeMetrics(item, metricsCache);
                         if (minD && maxD) {
                             const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
                             extraInfo = `<span class="text-[11px] text-amber-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)} · ${progress}%)</span>`;
@@ -940,7 +1018,7 @@
                     nameStyle = isDark ? "color: #e2e8f0 !important;" : "color: #1e293b !important; font-weight: 600;";
                     
                     if (hasChildren) {
-                        const { minD, maxD, progress } = getNodeMetrics(item);
+                        const { minD, maxD, progress } = getNodeMetrics(item, metricsCache);
                         if (minD && maxD) {
                             const fmt = (dt) => `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
                             extraInfo = `<span class="text-[11px] text-indigo-500 font-bold ml-2 shrink-0">(${fmt(minD)} ~ ${fmt(maxD)} · ${progress}%)</span>`;
@@ -987,7 +1065,7 @@
                             ${item.type !== 'project'
                                 ? `<span onclick="event.stopPropagation(); focusChartItem('${item.id}')" class="shrink-0 ml-1 cursor-pointer hover:scale-125 active:scale-95 transition-transform" title="간트 차트에서 위치 이동">${icon}</span>`
                                 : `<span class="shrink-0 ml-1">${icon}</span>`}
-                            <input id="input-name-${item.id}" type="text" value="${displayName}" onchange="updateItemById('${item.id}', 'name', this.value)" 
+                            <input id="input-name-${item.id}" type="text" value="${escapeHtml(displayName)}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" onchange="updateItemById('${item.id}', 'name', this.value)" 
                                 class="text-sm bg-transparent border-none focus:ring-1 focus:ring-blue-400 rounded px-1 flex-1 min-w-0 outline-none ml-1" style="${nameStyle}">
                             ${extraInfo}
                             ${actionsHtml}
@@ -1008,7 +1086,7 @@
                                 </div>
                             ` : ''}
                         </div>
-                        ${(hasChildren && !item.collapsed) ? `<div class="tree-line">${renderTree(item.children, level + 1)}</div>` : ''}
+                        ${(hasChildren && !item.collapsed) ? `<div class="tree-line">${renderTree(item.children, level + 1, metricsCache)}</div>` : ''}
                     </div>
                 `;
             }).join('');
@@ -1034,11 +1112,73 @@
             });
         }
 
-        function saveToLocal() {
+        function flushSaveToLocal(precomputedStr = null) {
+            if (_saveLocalTimeout) {
+                clearTimeout(_saveLocalTimeout);
+                _saveLocalTimeout = null;
+            }
+            if (!precomputedStr && !_saveLocalDirty) return;
+            _saveLocalDirty = false;
             try {
-                const dataStr = JSON.stringify(window.treeData);
+                const dataStr = precomputedStr !== null ? precomputedStr : JSON.stringify(window.treeData);
                 localStorage.setItem('gantt_default', dataStr);
             } catch (e) {}
+        }
+
+        function saveToLocal(immediate = false) {
+            if (immediate) {
+                _saveLocalDirty = true;
+                flushSaveToLocal();
+                return;
+            }
+            _saveLocalDirty = true;
+            if (_saveLocalTimeout) clearTimeout(_saveLocalTimeout);
+            _saveLocalTimeout = setTimeout(() => flushSaveToLocal(), 500);
+        }
+
+        function updateNodeLabelsInChart(id) {
+            const labels = window.currentChartLabels;
+            if (!labels) return;
+            const node = getItemById(id);
+            if (!node) return;
+
+            if (node.type === 'project') {
+                const pEl = labels.projects.get(id);
+                if (pEl) pEl.textContent = node.name || '';
+                return;
+            }
+
+            if (node.type === 'item') {
+                const iEl = labels.items.get(id);
+                if (iEl) iEl.textContent = node.name || '';
+                return;
+            }
+
+            // GROUP or TASK: update its own summary label and any descendant task labels containing its hierarchy name
+            const updateSummary = (targetNode, pathArr) => {
+                if (!targetNode) return;
+                const entry = labels.summaries.get(targetNode.id);
+                if (entry && entry.el) {
+                    const isTask = entry.nodeType === 'task';
+                    const hierarchyStr = pathArr.join(' > ');
+                    const baseLabel = (isTask && hierarchyStr) ? `${hierarchyStr} > ${targetNode.name || ''}` : (targetNode.name || '');
+                    entry.el.textContent = `${baseLabel} (${entry.progress}%)`;
+                }
+                if (Array.isArray(targetNode.children)) {
+                    const nextPath = [...pathArr, targetNode.name || ''];
+                    targetNode.children.forEach(c => {
+                        if (c && (c.type === 'group' || c.type === 'task')) {
+                            updateSummary(c, nextPath);
+                        }
+                    });
+                }
+            };
+
+            const ancestors = getAncestorNodes(id) || [];
+            const startPath = ancestors
+                .filter(a => a && (a.type === 'group' || a.type === 'task'))
+                .map(a => a.name || '');
+            updateSummary(node, startPath);
         }
 
         function showToast(message, isError = false) {
@@ -1126,34 +1266,47 @@
         let renderUITimeout = null;
         function updateItemById(id, field, value) {
             const item = getItemById(id);
-            if (item) {
-                item[field] = (field === 'name') ? value.replace(/\s*\(\d+일\)$/, '').replace(/\s*\(\d{2}\.\d.2}\s*~\s*\d{2}\.\d.2}\)$/, '') : value;
-                if (item.type === 'item' && (field === 'start' || field === 'duration')) {
-                    cascadeFollowingItemsInTask(id);
+            if (!item) return;
+
+            if (field === 'name') {
+                item.name = normalizeItemName(value);
+                // 제목 변경 시 전체 DOM/Mermaid 재렌더링 및 강제 focus 복구를 수행하지 않고 부분 갱신만 실행
+                saveToLocal(false);
+                updateNodeLabelsInChart(id);
+                return;
+            }
+
+            item[field] = value;
+            if (item.type === 'item' && (field === 'start' || field === 'duration')) {
+                cascadeFollowingItemsInTask(id);
+            }
+            
+            clearTimeout(renderUITimeout);
+            renderUITimeout = setTimeout(() => {
+                // 사용자가 다른 제목 입력란에서 타이핑(Backspace 등) 중이면 포커스를 빼앗지 않도록 보호
+                const activeEl = document.activeElement;
+                const activeId = activeEl ? activeEl.id : null;
+                let selStart = null, selEnd = null;
+                const isActiveNameInput = !!(activeId && activeId.startsWith('input-name-'));
+                if (activeEl && activeEl.tagName === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'number')) {
+                    try { selStart = activeEl.selectionStart; selEnd = activeEl.selectionEnd; } catch(e) {}
                 }
                 
-                clearTimeout(renderUITimeout);
-                renderUITimeout = setTimeout(() => {
-                    const activeEl = document.activeElement;
-                    const activeId = activeEl ? activeEl.id : null;
-                    let selStart = null, selEnd = null;
-                    if (activeEl && activeEl.tagName === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'number')) {
-                        try { selStart = activeEl.selectionStart; selEnd = activeEl.selectionEnd; } catch(e) {}
-                    }
-                    
-                    renderUI();
-                    
-                    if (activeId) {
-                        const el = document.getElementById(activeId);
-                        if (el) {
-                            el.focus();
-                            if (selStart !== null && selEnd !== null) {
-                                try { el.setSelectionRange(selStart, selEnd); } catch(e) {}
-                            }
+                renderUI();
+                
+                if (activeId && !isActiveNameInput) {
+                    const el = document.getElementById(activeId);
+                    if (el) {
+                        el.focus();
+                        if (selStart !== null && selEnd !== null) {
+                            try { el.setSelectionRange(selStart, selEnd); } catch(e) {}
                         }
                     }
-                }, 500);
-            }
+                } else if (activeId && isActiveNameInput) {
+                    const el = document.getElementById(activeId);
+                    if (el) el.focus();
+                }
+            }, 120);
         }
 
         function removeItemById(id, data = window.treeData) {
@@ -1233,7 +1386,7 @@
         }
 
         // --- 6. Mermaid 데이터 생성 및 정밀 인덱스 매칭 렌더링 엔진 ---
-        function generateMermaidCode() {
+        function generateMermaidCode(dateRange = null, metricsCache = new Map()) {
             const cfg = getViewConfig();
             let code = `gantt\n    dateFormat YYYY-MM-DD\n    excludes weekends\n    todayMarker off\n`;
             code += `    axisFormat ${cfg.axisFormat}\n    tickInterval ${cfg.tickInterval}\n\n`;
@@ -1241,7 +1394,7 @@
             const statusMap = { '시작 전': '', '진행 중': 'active', '지연': 'crit', '지연진행': 'crit', '완료': 'done' };
             let visibleRows = [], projectInfo = [];
             
-            const { minD, maxD } = getProjectDateRange();
+            const { minD, maxD } = dateRange || getProjectDateRange();
             const globalStartStr = minD ? formatDateToYYYYMMDD(minD) : formatDateToYYYYMMDD(new Date());
 
             // 강제로 차트 시작점을 전체 프로젝트의 최소일(또는 이번주 일요일)로 고정하기 위한 더미
@@ -1263,7 +1416,7 @@
                     const isFirstInParent = (index === 0 && parentToCollapse !== null);
 
                     if (node.type === 'project') {
-                        const currentP = { name: node.name, barIds: [] };
+                        const currentP = { id: node.id, name: node.name, barIds: [] };
                         if (!node.collapsed && node.children) flatten(node.children, null, currentP, []);
                         
                         if (currentP.barIds.length === 0) {
@@ -1274,7 +1427,7 @@
                         projectInfo.push(currentP);
                     } 
                     else if (node.type === 'group' || node.type === 'task') {
-                        const { minD: nMinD, maxD: nMaxD, totalItems, doneItems, progress } = getNodeMetrics(node);
+                        const { minD: nMinD, maxD: nMaxD, totalItems, doneItems, progress } = getNodeMetrics(node, metricsCache);
                         const duration = (nMinD && nMaxD) ? Math.max(1, getWorkingDaysCount(nMinD, nMaxD)) : 1;
                         const startStr = nMinD ? formatDateToYYYYMMDD(nMinD) : globalStartStr;
                         const currentPath = [...pathContext, node.name];
@@ -1342,24 +1495,102 @@
                 if (node.type === 'spacer' || node.type === 'dummy') {
                     code += `        Pad :active, ${rowData.seqId}, ${node.start || globalStartStr}, 1d\n`; 
                 } else if (node.type === 'summary') {
-                    let dummyName = (node.name || '').replace(/[:;,]/g, '-').trim();
-                    if (!dummyName) dummyName = '_';
+                    const dummyName = sanitizeMermaidLabel(node.name);
                     code += `        ${dummyName} :active, ${rowData.seqId}, ${node.start || globalStartStr}, ${parseInt(node.duration)||1}d\n`;
                 } else {
-                    let mS = statusMap[node.status] || '';
-                    let dummyName = (node.name || '').replace(/[:;,]/g, '-').trim();
-                    if (!dummyName) dummyName = '_';
+                    const mS = statusMap[node.status] || '';
+                    const dummyName = sanitizeMermaidLabel(node.name);
                     code += `        ${dummyName} :${mS ? mS + ', ' : ''}${rowData.seqId}, ${node.start || globalStartStr}, ${parseInt(node.duration)||1}d\n`;
                 }
             });
             return { code, projectInfo, visibleRows };
         }
 
+        function applyChartZoom(nextZoom = window.ganttChartZoom, { preserveCenter = false, showFeedback = false } = {}) {
+            const clamped = Math.round(Math.min(2.5, Math.max(0.5, Number(nextZoom) || 1.0)) * 100) / 100;
+            window.ganttChartZoom = clamped;
+            try { localStorage.setItem('gantt_chart_zoom', String(clamped)); } catch (e) {}
+
+            if (!mermaidContainer) return clamped;
+            const svgEl = mermaidContainer.querySelector('svg');
+            const m = window._ganttSvgMetrics;
+            if (!svgEl || !m) {
+                if (showFeedback) showToast(`간트 차트 배율: ${Math.round(clamped * 100)}%`);
+                return clamped;
+            }
+
+            let centerXRatio = 0, centerYRatio = 0;
+            if (preserveCenter && scrollViewport) {
+                centerXRatio = (scrollViewport.scrollLeft + scrollViewport.clientWidth / 2) / Math.max(1, scrollViewport.scrollWidth);
+                centerYRatio = (scrollViewport.scrollTop + scrollViewport.clientHeight / 2) / Math.max(1, scrollViewport.scrollHeight);
+            }
+
+            const scaledW = Math.round(m.baseW * clamped);
+            const scaledH = Math.round(m.baseH * clamped);
+            const padY = Math.round(m.padY * clamped);
+            const padX = Math.round(m.padX * clamped);
+            const labelW = Math.round(LEFT_PADDING * clamped);
+
+            svgEl.style.width = `${scaledW}px`;
+            svgEl.style.height = `${scaledH}px`;
+            svgEl.setAttribute('width', String(scaledW));
+            svgEl.setAttribute('height', String(scaledH));
+            mermaidContainer.style.width = `${scaledW}px`;
+            mermaidContainer.style.padding = `${padY}px ${padX}px`;
+
+            if (labelLayer) {
+                const bgLayer = labelLayer.querySelector('.sticky-bg-layer');
+                if (bgLayer) {
+                    bgLayer.style.width = `${labelW}px`;
+                    bgLayer.style.height = `${scaledH + padY * 2}px`;
+                }
+                const stickyFontSize = Math.max(8, Math.round(m.stickyFontSize * clamped * 10) / 10);
+                const stickyPad = Math.max(2, Math.round(m.stickyPad * clamped));
+                labelLayer.querySelectorAll('.sticky-project-label').forEach(el => {
+                    const minY = parseFloat(el.dataset.baseMinY);
+                    const maxY = parseFloat(el.dataset.baseMaxY);
+                    el.style.width = `${labelW}px`;
+                    if (!isNaN(minY) && !isNaN(maxY)) {
+                        el.style.top = `${(minY - m.vbY) * clamped + padY}px`;
+                        el.style.height = `${Math.max(1, (maxY - minY) * clamped)}px`;
+                    }
+                    el.style.fontSize = `${stickyFontSize}px`;
+                    el.style.padding = `${stickyPad}px`;
+                });
+            }
+
+            if (preserveCenter && scrollViewport) {
+                scrollViewport.scrollLeft = Math.max(0, centerXRatio * scrollViewport.scrollWidth - scrollViewport.clientWidth / 2);
+                scrollViewport.scrollTop = Math.max(0, centerYRatio * scrollViewport.scrollHeight - scrollViewport.clientHeight / 2);
+            }
+
+            if (showFeedback) {
+                showToast(`간트 차트 배율: ${Math.round(clamped * 100)}%`);
+            }
+            return clamped;
+        }
+
+        window.__PMBOK_CHART_ZOOM__ = function(action) {
+            const cur = window.ganttChartZoom || 1.0;
+            if (action === 'in') return applyChartZoom(cur + 0.1, { preserveCenter: true, showFeedback: true });
+            if (action === 'out') return applyChartZoom(cur - 0.1, { preserveCenter: true, showFeedback: true });
+            if (action === 'reset') return applyChartZoom(1.0, { preserveCenter: true, showFeedback: true });
+            return cur;
+        };
+
         window.updateChart = async () => {
             if (!mermaidContainer) return;
+            if (_chartRendering) {
+                _chartRenderPending = true;
+                return;
+            }
+            _chartRendering = true;
+            _chartRenderPending = false;
+
             const savedScrollLeft = scrollViewport ? scrollViewport.scrollLeft : 0;
             const savedScrollTop = scrollViewport ? scrollViewport.scrollTop : 0;
-            const { minD, maxD } = getProjectDateRange();
+            const dateRange = getProjectDateRange();
+            const { minD, maxD } = dateRange;
             
             const todayObj = new Date();
             todayObj.setHours(0,0,0,0);
@@ -1376,28 +1607,33 @@
             mermaidContainer.style.width = `${fixedWidth}px`;
             mermaidContainer.style.padding = `${cfg.containerPaddingY}px 24px`;
 
-            mermaid.initialize({
-                startOnLoad: false,
-                theme: window.isDarkMode ? 'dark' : 'base',
-                fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', Arial, sans-serif",
-                gantt: {
-                    barHeight: cfg.barHeight,
-                    barGap: cfg.barGap,
-                    topPadding: cfg.topPadding,
-                    leftPadding: LEFT_PADDING,
-                    gridLineStartPadding: 35,
-                    fontSize: cfg.fontSize,
-                    sectionFontSize: cfg.fontSize,
-                    useWidth: fixedWidth,
-                    topAxis: true
-                },
-                securityLevel: 'loose'
-            });
+            const themeKey = window.isDarkMode ? 'dark' : 'base';
+            const initKey = `${themeKey}|${window.currentViewMode}|${fixedWidth}`;
+            if (window._mermaidInitializedTheme !== initKey) {
+                mermaid.initialize({
+                    startOnLoad: false,
+                    theme: themeKey,
+                    fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', Arial, sans-serif",
+                    gantt: {
+                        barHeight: cfg.barHeight,
+                        barGap: cfg.barGap,
+                        topPadding: cfg.topPadding,
+                        leftPadding: LEFT_PADDING,
+                        gridLineStartPadding: 35,
+                        fontSize: cfg.fontSize,
+                        sectionFontSize: cfg.fontSize,
+                        useWidth: fixedWidth,
+                        topAxis: true
+                    },
+                    securityLevel: 'loose'
+                });
+                window._mermaidInitializedTheme = initKey;
+            }
 
-            const { code, projectInfo, visibleRows } = generateMermaidCode();
+            const { code, projectInfo, visibleRows } = generateMermaidCode(dateRange, new Map());
+            const chartId = 'mermaid-svg-' + (++_mermaidUidCounter);
             
             try {
-                const chartId = 'mermaid-svg-' + Date.now();
                 mermaidContainer.innerHTML = `<div id="${chartId}"></div>`;
                 const { svg } = await mermaid.render(chartId, code);
                 mermaidContainer.innerHTML = svg;
@@ -1408,11 +1644,21 @@
                 
                 svgEl.querySelectorAll('text.taskText, text.taskTextOutsideRight, text.taskTextOutsideLeft, g.tasks text').forEach(t => t.remove());
                 
-                const barMap = {}; 
-                const allBars = Array.from(svgEl.querySelectorAll('rect.task, polygon.task'));
+                const barMap = {};
+                const chartLabels = { items: new Map(), summaries: new Map(), projects: new Map() };
+                const barBySeqId = new Map();
+                Array.from(svgEl.querySelectorAll('rect.task, polygon.task')).forEach(el => {
+                    if (el.id) barBySeqId.set(el.id, el);
+                });
+                const overlayFrag = document.createDocumentFragment();
                 
                 visibleRows.forEach((rowData) => {
-                    const bar = allBars.find(el => (el.id || '').includes(rowData.seqId));
+                    let bar = barBySeqId.get(rowData.seqId);
+                    if (!bar) {
+                        for (const [elId, el] of barBySeqId.entries()) {
+                            if (elId.includes(rowData.seqId)) { bar = el; break; }
+                        }
+                    }
                     if (!bar) return;
 
                     const origId = rowData.node.originalId;
@@ -1440,7 +1686,9 @@
                         e.stopPropagation();
                         if (Date.now() < window._suppressNextBarClickUntil) return;
                         closeContextMenu();
-                        if (rowData.node.type === 'summary') {
+                        if (rowData.node.type === 'item') {
+                            highlightTreeItem(origId);
+                        } else if (rowData.node.type === 'summary') {
                             toggleCollapse(origId);
                         } else if (rowData.isFirstChildOf) {
                             toggleCollapse(rowData.isFirstChildOf);
@@ -1450,6 +1698,8 @@
                     if (rowData.node.type === 'summary') {
                         bar.style.cursor = 'pointer';
                         bar.setAttribute('title', rowData.node.collapsed ? '클릭하여 펼치기' : '클릭하여 접기');
+                    } else if (rowData.node.type === 'item') {
+                        bar.setAttribute('title', '클릭하여 WBS 구조에서 강조');
                     } else if (rowData.isFirstChildOf) {
                         bar.style.cursor = 'pointer';
                         bar.setAttribute('title', '상위 접기');
@@ -1493,7 +1743,7 @@
                             progRect.style.stroke = 'none';
                             progRect.style.pointerEvents = 'none';
                             progRect.setAttribute('data-gantt-bar', 'true');
-                            svgEl.appendChild(progRect);
+                            overlayFrag.appendChild(progRect);
                         }
                     } else if (rowData.node.status === '지연진행') {
                         // 최종 ITEM만 진행 상태 색상 적용
@@ -1518,19 +1768,19 @@
                             tText.setAttribute('x', (bx + bw / 2).toString());
                             tText.setAttribute('text-anchor', 'middle');
                             tText.setAttribute('fill', window.isDarkMode ? '#f8fafc' : '#0f172a');
-                            tText.style.paintOrder = 'stroke fill';
-                            tText.style.stroke = window.isDarkMode ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)';
-                            tText.style.strokeWidth = '3px';
+                            tText.style.stroke = 'none';
                         } else {
                             tText.setAttribute('x', (bx + bw + cfg.labelGapX).toString());
                             tText.setAttribute('text-anchor', 'start');
                             tText.setAttribute('fill', window.isDarkMode ? '#cbd5e1' : '#1e293b');
+                            tText.style.stroke = 'none';
                         }
                         tText.textContent = summaryLabel;
                         tText.setAttribute('data-gantt-bar', 'true');
-                        svgEl.appendChild(tText);
+                        chartLabels.summaries.set(origId, { el: tText, nodeType: rowData.node.nodeType, progress: pct });
+                        overlayFrag.appendChild(tText);
                     } else {
-                        // ITEM 제목은 bar 내부에 BOLD 가운데 정렬로 표시
+                        // ITEM 제목은 bar 내부에 BOLD 가운데 정렬로 표시 (배경 투명)
                         const itemText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                         itemText.setAttribute('x', (bx + bw / 2).toString());
                         itemText.setAttribute('y', (by + bh / 2 + cfg.textOffsetY).toString());
@@ -1538,13 +1788,12 @@
                         itemText.setAttribute('fill', window.isDarkMode ? '#f8fafc' : '#0f172a');
                         itemText.style.fontWeight = '700';
                         itemText.style.fontSize = `${cfg.labelFontSize}px`;
-                        itemText.style.paintOrder = 'stroke fill';
-                        itemText.style.stroke = window.isDarkMode ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)';
-                        itemText.style.strokeWidth = '2.5px';
+                        itemText.style.stroke = 'none';
                         itemText.style.pointerEvents = 'none';
                         itemText.setAttribute('data-gantt-bar', 'true');
                         itemText.textContent = nodeName;
-                        svgEl.appendChild(itemText);
+                        chartLabels.items.set(origId, itemText);
+                        overlayFrag.appendChild(itemText);
 
                         // 최하위 ITEM 바 Drag & Drop 일정 이동 및 좌/우 리사이즈 핸들 등록
                         if (rowData.node.type === 'item') {
@@ -1562,7 +1811,7 @@
                                 hRect.setAttribute('title', mode === 'resize-start' ? '좌측 드래그: 시작일/기간 조절' : '우측 드래그: 기간 조절');
                                 hRect.addEventListener('mousedown', (ev) => startItemBarDrag(ev, origId, mode, bar, itemText, bx, bw));
                                 hRect.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); openContextMenu(ev, origId); });
-                                svgEl.appendChild(hRect);
+                                overlayFrag.appendChild(hRect);
                             };
                             bar.addEventListener('mousedown', (ev) => startItemBarDrag(ev, origId, 'move', bar, itemText, bx, bw));
                             makeHandle(bx, 'resize-start');
@@ -1570,7 +1819,9 @@
                         }
                     }
                 });
+                svgEl.appendChild(overlayFrag);
                 window.currentBarMap = barMap;
+                window.currentChartLabels = chartLabels;
 
                 // --- 오늘 날짜 세로선 + 상단 "오늘 (M/D)" 배지 (gantt_simple.html 동일 컨셉) ---
                 const todayLocal = parseLocalDate(new Date());
@@ -1655,15 +1906,18 @@
                 }
 
                 if (labelLayer) labelLayer.innerHTML = '';
-                const containerPadding = cfg.containerPaddingY; 
+                const containerPadding = cfg.containerPaddingY;
+                const stickyFrag = document.createDocumentFragment();
+                const dividerFrag = document.createDocumentFragment();
 
                 const bgLayer = document.createElement('div');
+                bgLayer.className = 'sticky-bg-layer';
                 bgLayer.style.position = 'absolute'; bgLayer.style.left = '0'; bgLayer.style.top = '0';
                 bgLayer.style.width = '150px'; bgLayer.style.height = `${mermaidContainer.offsetHeight}px`;
                 bgLayer.style.backgroundColor = window.isDarkMode ? '#1e293b' : '#ffffff';
                 bgLayer.style.borderRight = `1px solid ${window.isDarkMode ? '#475569' : '#cbd5e1'}`;
                 bgLayer.style.zIndex = '-1'; bgLayer.style.pointerEvents = 'auto';
-                labelLayer.appendChild(bgLayer);
+                stickyFrag.appendChild(bgLayer);
 
                 projectInfo.forEach(p => {
                     let minY = Infinity, maxY = -Infinity;
@@ -1680,14 +1934,21 @@
                     if (minY !== Infinity) {
                         const labelDiv = document.createElement('div');
                         labelDiv.className = 'sticky-project-label';
+                        labelDiv.dataset.baseMinY = String(minY);
+                        labelDiv.dataset.baseMaxY = String(maxY);
                         labelDiv.style.top = `${minY + containerPadding}px`; labelDiv.style.height = `${maxY - minY}px`;
                         labelDiv.style.fontSize = `${cfg.stickyFontSize}px`; labelDiv.style.padding = cfg.stickyPadding;
-                        labelDiv.textContent = p.name; labelLayer.appendChild(labelDiv);
+                        labelDiv.textContent = p.name;
+                        if (p.id) chartLabels.projects.set(p.id, labelDiv);
+                        stickyFrag.appendChild(labelDiv);
                         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
                         line.setAttribute('x1', '0'); line.setAttribute('y1', maxY); line.setAttribute('x2', '100%'); line.setAttribute('y2', maxY);
-                        line.setAttribute('stroke', window.isDarkMode ? '#475569' : '#cbd5e1'); line.setAttribute('stroke-width', '1'); svgEl.appendChild(line);
+                        line.setAttribute('stroke', window.isDarkMode ? '#475569' : '#cbd5e1'); line.setAttribute('stroke-width', '1');
+                        dividerFrag.appendChild(line);
                     }
                 });
+                if (labelLayer) labelLayer.appendChild(stickyFrag);
+                svgEl.appendChild(dividerFrag);
 
                 const inverseCtm = svgEl.getScreenCTM()?.inverse() || null;
                 if (inverseCtm) {
@@ -1711,23 +1972,56 @@
                         if (n && n.children && !n.collapsed) trvForDeps(n.children);
                     });
                     trvForDeps(window.treeData);
+
+                    // Layout thrashing 방지: 모든 getBoundingClientRect() 읽기를 먼저 수행한 뒤 DocumentFragment로 1회 삽입
+                    const pS = svgEl.createSVGPoint();
+                    const pE = svgEl.createSVGPoint();
+                    const arrowPaths = [];
                     deps.forEach(dep => {
                         const rF_el = barMap[dep.from];
                         const rT_el = barMap[dep.to];
                         if (rF_el && rT_el && rF_el.style.display !== 'none' && rT_el.style.display !== 'none') {
-                            const rectF = rF_el.getBoundingClientRect(), rectT = rT_el.getBoundingClientRect();
-                            const pS = svgEl.createSVGPoint(); pS.x = rectF.right; pS.y = rectF.top + rectF.height / 2;
+                            const rectF = rF_el.getBoundingClientRect();
+                            const rectT = rT_el.getBoundingClientRect();
+                            pS.x = rectF.right; pS.y = rectF.top + rectF.height / 2;
                             const svgStart = pS.matrixTransform(inverseCtm);
-                            const pE = svgEl.createSVGPoint(); pE.x = rectT.left; pE.y = rectT.top + rectT.height / 2;
+                            pE.x = rectT.left; pE.y = rectT.top + rectT.height / 2;
                             const svgEnd = pE.matrixTransform(inverseCtm);
-                            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                            let dStr = (svgEnd.x >= svgStart.x + 15) ? `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}` : `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`;
-                            path.setAttribute('d', dStr); path.setAttribute('stroke', arrowStroke); path.setAttribute('stroke-width', '1.5'); path.setAttribute('fill', 'none'); path.setAttribute('marker-end', 'url(#arrowhead)');
-                            svgEl.appendChild(path);
+                            arrowPaths.push((svgEnd.x >= svgStart.x + 15)
+                                ? `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`
+                                : `M ${svgStart.x} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y} L ${svgStart.x + 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgStart.y + cfg.loopOffsetY} L ${svgEnd.x - 10} ${svgEnd.y} L ${svgEnd.x - 2} ${svgEnd.y}`);
                         }
                     });
+                    if (arrowPaths.length > 0) {
+                        const arrowFrag = document.createDocumentFragment();
+                        arrowPaths.forEach(dStr => {
+                            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                            path.setAttribute('d', dStr); path.setAttribute('stroke', arrowStroke); path.setAttribute('stroke-width', '1.5'); path.setAttribute('fill', 'none'); path.setAttribute('marker-end', 'url(#arrowhead)');
+                            arrowFrag.appendChild(path);
+                        });
+                        svgEl.appendChild(arrowFrag);
+                    }
                 }
                 
+                // 기준 SVG 크기 기록 후 현재 간트 차트 배율 적용 (페이지 UI 배율은 100% 고정)
+                const vb = svgEl.viewBox && svgEl.viewBox.baseVal ? svgEl.viewBox.baseVal : null;
+                const baseW = (vb && vb.width > 0) ? vb.width : fixedWidth;
+                const baseH = (vb && vb.height > 0) ? vb.height : (parseFloat(svgEl.getAttribute('height')) || mermaidContainer.offsetHeight || 400);
+                const vbY = (vb && vb.height > 0) ? vb.y : 0;
+                if (!vb || vb.width <= 0 || vb.height <= 0) {
+                    svgEl.setAttribute('viewBox', `0 0 ${baseW} ${baseH}`);
+                }
+                window._ganttSvgMetrics = {
+                    baseW,
+                    baseH,
+                    vbY,
+                    padY: cfg.containerPaddingY,
+                    padX: 24,
+                    stickyFontSize: cfg.stickyFontSize,
+                    stickyPad: parseFloat(cfg.stickyPadding) || 10
+                };
+                applyChartZoom(window.ganttChartZoom, { preserveCenter: false, showFeedback: false });
+
                 // 렌더링 후 기존 스크롤 유지 (중앙 정렬을 강제하지 않는 경우)
                 if (window.initialScrollDone && scrollViewport && !window.forceCenterDate && !window.pendingFocusItemId) {
                     scrollViewport.scrollLeft = savedScrollLeft;
@@ -1771,13 +2065,14 @@
                         
                         // 차트 시작점(actualMinD)부터 타겟 날짜까지의 작업일수
                         const daysOffset = Math.max(0, getWorkingDaysCount(actualMinD, targetDateObj) - 1);
+                        const zoom = window.ganttChartZoom || 1;
                         
-                        // 타겟 날짜의 X 좌표 (SVG 내부 기준)
-                        const targetX = 35 + (daysOffset * pxPerDay) + LEFT_PADDING;
+                        // 타겟 날짜의 X 좌표 (SVG 내부 기준 * 배율)
+                        const targetX = (35 + (daysOffset * pxPerDay) + LEFT_PADDING) * zoom;
                         
                         // 화면 중앙에 오도록 scrollLeft 계산
                         const viewportWidth = scrollViewport.clientWidth || 800;
-                        let targetScrollLeft = targetX - (LEFT_PADDING + viewportWidth) / 2;
+                        let targetScrollLeft = targetX - (LEFT_PADDING * zoom + viewportWidth) / 2;
                         if (targetScrollLeft < 0) targetScrollLeft = 0;
                         
                         scrollViewport.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
@@ -1790,6 +2085,14 @@
             } catch (e) { 
                 console.error("Update fail", e); 
                 showToast("Mermaid 렌더링 오류: " + e.message, true);
+            } finally {
+                const leftover = document.getElementById('d' + chartId);
+                if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
+                _chartRendering = false;
+                if (_chartRenderPending) {
+                    _chartRenderPending = false;
+                    requestAnimationFrame(() => window.updateChart());
+                }
             }
         };
 
@@ -1829,7 +2132,8 @@
             const onMove = (me) => {
                 const deltaX = me.clientX - startClientX;
                 if (Math.abs(deltaX) > 3) moved = true;
-                const deltaWorkDays = Math.round(deltaX / pxPerDay);
+                const zoom = window.ganttChartZoom || 1;
+                const deltaWorkDays = Math.round(deltaX / Math.max(0.5, pxPerDay * zoom));
 
                 let previewX = origX;
                 let previewW = origW;
@@ -2016,9 +2320,11 @@
             renderUI();
         };
 
+        window.addEventListener('beforeunload', () => flushSaveToLocal());
+
         window.handleSaveToServer = async () => {
-            saveToLocal();
             const dataStr = JSON.stringify(window.treeData);
+            flushSaveToLocal(dataStr);
             try {
                 const res = await fetch('/api/save-gantt', {
                     method: 'PUT',
