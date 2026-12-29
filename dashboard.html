@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, 'Malgun Gothic', sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+        .dashboard-container {
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 1600px;
+            height: 100%;
+            padding: 15px 20px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        /* Header (matching calender.html) */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            position: relative;
+            flex: none;
+            min-height: 38px;
+        }
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            z-index: 1;
+        }
+        .title-wrap {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .title-wrap h2 {
+            margin: 0;
+            font-size: 24px;
+            color: #2c3e50;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+        .title-icon {
+            width: 28px;
+            height: 28px;
+            color: #2c3e50;
+            flex: none;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1;
+        }
+        .asof-label {
+            font-size: 12.5px;
+            color: #64748b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .source-tag {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            white-space: nowrap;
+        }
+        .source-tag.dirty {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        button {
+            padding: 7px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            outline: none;
+            background-color: #f8f9fa;
+            color: #333;
+            transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+        }
+        button.nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 500;
+        }
+        button.nav-btn:hover {
+            background-color: #e9ecef;
+            border-color: #ccc;
+        }
+        button.nav-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+        button:focus-visible,
+        select:focus-visible,
+        input:focus-visible {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+        }
+
+        /* Summary KPI strip */
+        .summary-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+            flex: none;
+        }
+        .kpi-card {
+            background: #fdfdfd;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .kpi-card.alert {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .kpi-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        .kpi-card.alert .kpi-label {
+            color: #991b1b;
+        }
+        .kpi-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+        .kpi-card.alert .kpi-value {
+            color: #b91c1c;
+        }
+        .kpi-unit {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-left: 2px;
+        }
+        .kpi-card.alert .kpi-unit {
+            color: #dc2626;
+        }
+
+        /* Filter bar (matching calender.html .member-filters) */
+        .member-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            background-color: #fdfdfd;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            align-items: center;
+            justify-content: space-between;
+            flex: none;
+        }
+        .filter-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            align-items: center;
+            min-width: 0;
+        }
+        .member-tag {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            background-color: #fff;
+            color: #555;
+            transition: all 0.15s ease;
+            user-select: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .member-tag:hover {
+            background-color: #f0f0f0;
+        }
+        .member-tag.active {
+            background-color: var(--tag-color, #475569);
+            color: #ffffff;
+            border-color: var(--tag-color, #475569);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+        .member-tag.select-all {
+            border-style: dashed;
+            background-color: #e9ecef;
+            color: #334155;
+        }
+        .member-tag.select-all.active {
+            border-style: solid;
+            background-color: #334155;
+            border-color: #334155;
+            color: #ffffff;
+        }
+        .tag-count {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.08);
+            color: #475569;
+            font-variant-numeric: tabular-nums;
+        }
+        .tag-count.has-overdue {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .member-tag.active .tag-count {
+            background: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+        }
+        .filter-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+        .tool-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12.5px;
+            color: #475569;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .tool-toggle input {
+            margin: 0;
+            accent-color: #dc2626;
+            cursor: pointer;
+        }
+        .tool-input,
+        .tool-select {
+            height: 30px;
+            padding: 0 9px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-family: inherit;
+            color: #333;
+            background: #fff;
+            outline: none;
+        }
+        .tool-input {
+            width: 170px;
+        }
+        .source-switch {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #f8fafc;
+        }
+        .source-btn {
+            height: 28px;
+            padding: 0 10px;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .source-btn + .source-btn {
+            border-left: 1px solid #d1d5db;
+        }
+        .source-btn:hover {
+            background: #eef2f6;
+        }
+        .source-btn.active {
+            background: #334155;
+            color: #ffffff;
+        }
+        .part-src-chip {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            color: #334155;
+            flex: none;
+        }
+        .part-src-chip.flow2 {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        /* Compact distribution bar */
+        .dist-section {
+            margin-bottom: 12px;
+            padding: 10px 14px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            background: #fdfdfd;
+            flex: none;
+        }
+        .dist-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .dist-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 112px;
+            overflow-y: auto;
+        }
+        .dist-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 48px;
+            gap: 10px;
+            align-items: center;
+            font-size: 12px;
+        }
+        .dist-name {
+            color: #334155;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .dist-track {
+            height: 8px;
+            background: #eef2f6;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .dist-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.2s ease;
+        }
+        .dist-count {
+            text-align: right;
+            font-weight: 700;
+            color: #b91c1c;
+            font-variant-numeric: tabular-nums;
+        }
+        .dist-count.zero {
+            color: #94a3b8;
+        }
+
+        /* Main scroll area: parts grid */
+        .parts-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .parts-scroll::-webkit-scrollbar,
+        .dist-bars::-webkit-scrollbar {
+            width: 6px;
+        }
+        .parts-scroll::-webkit-scrollbar-thumb,
+        .dist-bars::-webkit-scrollbar-thumb {
+            background: #d0d7de;
+            border-radius: 3px;
+        }
+        .parts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 12px;
+            align-content: start;
+        }
+        .part-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-top: 3px solid var(--part-color, #64748b);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            min-height: 120px;
+            overflow: hidden;
+        }
+        .part-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fafafa;
+        }
+        .part-name-wrap {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .part-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--part-color, #64748b);
+            flex: none;
+        }
+        .part-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .part-badges {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: none;
+        }
+        .part-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .part-badge.overdue {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+        .part-badge.ok {
+            background: #f1f5f9;
+            color: #64748b;
+            border: 1px solid #e2e8f0;
+        }
+        .part-list {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+        }
+        .overdue-item {
+            border: 1px solid #fecaca;
+            border-left: 3px solid #dc2626;
+            border-radius: 6px;
+            padding: 9px 10px;
+            background: #fffdfd;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .overdue-item-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .overdue-item-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1f2937;
+            line-height: 1.4;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .overdue-delay {
+            flex: none;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .overdue-item-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+        .overdue-week {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 55%;
+        }
+        .overdue-dates {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .part-empty {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 10px;
+            font-size: 12.5px;
+            color: #94a3b8;
+        }
+        .board-empty {
+            height: 100%;
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #64748b;
+            font-size: 14px;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            padding: 24px;
+            text-align: center;
+        }
+        .error-banner {
+            display: none;
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #fca5a5;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-size: 12.5px;
+            font-weight: 600;
+            flex: none;
+        }
+
+        @media (max-width: 900px) {
+            .summary-row {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .title-wrap {
+                position: static;
+                transform: none;
+            }
+            .header {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+        }
+        @media print {
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #fff !important;
+                padding: 0 !important;
+            }
+            .dashboard-container {
+                box-shadow: none !important;
+                height: auto !important;
+                max-width: none !important;
+            }
+            .controls,
+            .filter-tools,
+            .member-filters {
+                display: none !important;
+            }
+            .parts-scroll {
+                overflow: visible !important;
+            }
+            .dist-bars {
+                max-height: none !important;
+                overflow: visible !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <div class="header">
+        <div class="controls">
+            <button type="button" class="nav-btn" id="refreshBtn" title="Flow 데이터 다시 불러오기">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <polyline points="21 3 21 9 15 9"></polyline>
+                </svg>
+                새로고침
+            </button>
+            <button type="button" class="nav-btn" id="openFlowBtn" title="Weekly Flow로 이동">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    <path d="M10 6.5h4"></path>
+                    <path d="M6.5 10v7.5H14"></path>
+                </svg>
+                Flow 열기
+            </button>
+            <button type="button" class="nav-btn" id="openFlow2Btn" title="Weekly Flow2로 이동">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                    <path d="M10 6.5h4"></path>
+                    <path d="M17.5 10v7.5H10"></path>
+                </svg>
+                Flow2 열기
+            </button>
+        </div>
+        <div class="title-wrap">
+            <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+            </svg>
+            <h2>Dashboard</h2>
+        </div>
+        <div class="header-right">
+            <span class="source-tag" id="sourceTag" title="데이터 기준">Flow · Flow2</span>
+            <span class="asof-label" id="asOfLabel"></span>
+        </div>
+    </div>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <div class="summary-row">
+        <div class="kpi-card alert">
+            <span class="kpi-label">일정 초과 업무</span>
+            <span class="kpi-value"><span id="kpiOverdue">0</span><span class="kpi-unit">건</span></span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">초과 발생 파트</span>
+            <span class="kpi-value"><span id="kpiOverdueParts">0</span><span class="kpi-unit" id="kpiTotalPartsUnit">/ 0</span></span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">미완료 전체</span>
+            <span class="kpi-value"><span id="kpiIncomplete">0</span><span class="kpi-unit">건</span></span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">최장 초과 일수</span>
+            <span class="kpi-value"><span id="kpiMaxDelay">0</span><span class="kpi-unit">일</span></span>
+        </div>
+    </div>
+
+    <div class="member-filters">
+        <div class="filter-tags" id="partFilters"></div>
+        <div class="filter-tools">
+            <div class="source-switch" role="group" aria-label="Flow 소스 선택">
+                <button type="button" class="source-btn active" data-source="all">전체</button>
+                <button type="button" class="source-btn" data-source="flow">Flow</button>
+                <button type="button" class="source-btn" data-source="flow2">Flow2</button>
+            </div>
+            <label class="tool-toggle">
+                <input type="checkbox" id="onlyOverdueParts" checked>
+                초과 파트만 표시
+            </label>
+            <select id="sortSelect" class="tool-select" aria-label="정렬 기준">
+                <option value="delay_desc">초과일 많은 순</option>
+                <option value="end_asc">마감일 빠른 순</option>
+                <option value="title_asc">업무명 순</option>
+            </select>
+            <input type="text" id="searchInput" class="tool-input" placeholder="업무명 / 주차 검색" aria-label="업무명 또는 주차 검색">
+        </div>
+    </div>
+
+    <div class="dist-section" id="distSection">
+        <div class="dist-title">
+            <span>파트별 일정 초과 현황</span>
+            <span id="distMeta"></span>
+        </div>
+        <div class="dist-bars" id="distBars"></div>
+    </div>
+
+    <div class="parts-scroll" id="partsScroll">
+        <div id="partsContainer"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const PART_COLORS = [
+        '#3b82f6', '#0d9488', '#d97706', '#6366f1',
+        '#e11d48', '#0891b2', '#65a30d', '#9333ea',
+        '#475569', '#c2410c'
+    ];
+
+    const SOURCES = [
+        {
+            key: 'flow',
+            label: 'Flow',
+            file: 'default_flow.json',
+            dataKey: 'weekly_flow_default',
+            dirtyKey: 'weekly_flow_dirty'
+        },
+        {
+            key: 'flow2',
+            label: 'Flow2',
+            file: 'default_flow2.json',
+            dataKey: 'weekly_flow2_default',
+            dirtyKey: 'weekly_flow2_dirty'
+        }
+    ];
+
+    let sourceStates = {
+        flow: { data: { members: [], weeks: [], tasks: [] }, status: 'none', dirty: false },
+        flow2: { data: { members: [], weeks: [], tasks: [] }, status: 'none', dirty: false }
+    };
+    let sourceFilter = 'all'; // 'all' | 'flow' | 'flow2'
+    let selectedPartIds = new Set(); // empty = all
+    let onlyOverdueParts = true;
+    let sortMode = 'delay_desc';
+    let searchQuery = '';
+
+    function getLocalTodayIso() {
+        const now = new Date();
+        return (
+            now.getFullYear() + '-' +
+            String(now.getMonth() + 1).padStart(2, '0') + '-' +
+            String(now.getDate()).padStart(2, '0')
+        );
+    }
+
+    function parseIsoDateUtc(dateStr) {
+        if (!dateStr || typeof dateStr !== 'string') return null;
+        const m = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (!m) return null;
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        const d = parseInt(m[3], 10);
+        if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        return Date.UTC(y, mo - 1, d);
+    }
+
+    function formatIso(dateStr) {
+        if (!dateStr || typeof dateStr !== 'string') return '-';
+        const m = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (!m) return dateStr;
+        return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+    }
+
+    function getOverdueDays(task, todayIso) {
+        if (!task || task.completed || !task.endDate) return 0;
+        const endUtc = parseIsoDateUtc(task.endDate);
+        const todayUtc = parseIsoDateUtc(todayIso);
+        if (endUtc === null || todayUtc === null) return 0;
+        const diff = Math.round((todayUtc - endUtc) / 86400000);
+        return diff > 0 ? diff : 0;
+    }
+
+    function stripHtml(raw) {
+        return String(raw ?? '')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<[^>]*>/g, '');
+    }
+
+    function escapeHtml(raw) {
+        return String(raw ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getPartColor(index) {
+        return PART_COLORS[index % PART_COLORS.length];
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        if (!el) return;
+        if (!msg) {
+            el.style.display = 'none';
+            el.textContent = '';
+            return;
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
+    }
+
+    async function loadSingleSource(cfg) {
+        let localData = null;
+        let isLocalDirty = false;
+        try {
+            const saved = localStorage.getItem(cfg.dataKey);
+            if (saved) localData = JSON.parse(saved);
+            isLocalDirty = localStorage.getItem(cfg.dirtyKey) === '1';
+        } catch (_e) {}
+
+        // Match flow.html / flow2.html: reflect unsaved edits made during this session
+        if (isLocalDirty && localData && Array.isArray(localData.members)) {
+            return { data: localData, status: '미저장 변경본', dirty: true, error: null };
+        }
+
+        const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + cfg.file;
+        try {
+            const res = await fetch(jsonUrl + '?_t=' + Date.now(), { cache: 'no-store' });
+            if (res.status === 404) {
+                return { data: { members: [], weeks: [], tasks: [] }, status: '파일 없음', dirty: false, error: null };
+            }
+            if (!res.ok) throw new Error('서버 응답 오류 (' + res.status + ')');
+            const parsed = await res.json();
+            if (parsed && Array.isArray(parsed.members)) {
+                return { data: parsed, status: cfg.file, dirty: false, error: null };
+            }
+            return { data: { members: [], weeks: [], tasks: [] }, status: cfg.file, dirty: false, error: null };
+        } catch (err) {
+            if (localData && Array.isArray(localData.members) && window.location.protocol !== 'file:') {
+                return { data: localData, status: '로컬 캐시', dirty: false, error: null };
+            }
+            return {
+                data: { members: [], weeks: [], tasks: [] },
+                status: '로드 실패',
+                dirty: false,
+                error: window.location.protocol !== 'file:'
+                    ? cfg.label + ' 데이터 로드 실패: ' + (err && err.message ? err.message : String(err))
+                    : null
+            };
+        }
+    }
+
+    async function loadFlowData() {
+        showError('');
+        const results = await Promise.all(SOURCES.map(loadSingleSource));
+        const errors = [];
+        SOURCES.forEach((cfg, idx) => {
+            sourceStates[cfg.key] = results[idx];
+            if (results[idx].error) errors.push(results[idx].error);
+        });
+        if (errors.length > 0) showError(errors.join(' / '));
+        render();
+    }
+
+    function computeModel() {
+        const todayIso = getLocalTodayIso();
+        const activeSources = sourceFilter === 'all'
+            ? SOURCES
+            : SOURCES.filter(s => s.key === sourceFilter);
+
+        const parts = [];
+        let totalIncomplete = 0;
+        let totalOverdue = 0;
+        let maxDelay = 0;
+        let colorCursor = 0;
+
+        activeSources.forEach(cfg => {
+            const st = sourceStates[cfg.key];
+            const data = st ? st.data : null;
+            const members = (data && Array.isArray(data.members)) ? data.members : [];
+            const weeks = (data && Array.isArray(data.weeks)) ? data.weeks : [];
+            const tasks = (data && Array.isArray(data.tasks)) ? data.tasks : [];
+
+            const weekNameById = new Map();
+            weeks.forEach(w => {
+                if (w && w.id) weekNameById.set(w.id, String(w.name || '').replace(/\s+/g, ' ').trim());
+            });
+
+            const partMap = new Map();
+            members.forEach((m, idx) => {
+                const pid = cfg.key + ':' + m.id;
+                const p = {
+                    id: pid,
+                    sourceKey: cfg.key,
+                    sourceLabel: cfg.label,
+                    name: stripHtml(m.name || ('파트 ' + (idx + 1))).trim() || ('파트 ' + (idx + 1)),
+                    color: getPartColor(colorCursor++),
+                    overdue: [],
+                    incompleteCount: 0,
+                    totalCount: 0
+                };
+                partMap.set(m.id, p);
+                parts.push(p);
+            });
+
+            let unassignedPart = null;
+            tasks.forEach(task => {
+                if (!task) return;
+                let part = partMap.get(task.memberId);
+                if (!part) {
+                    if (!unassignedPart) {
+                        unassignedPart = {
+                            id: cfg.key + ':__unassigned__',
+                            sourceKey: cfg.key,
+                            sourceLabel: cfg.label,
+                            name: '미지정 파트',
+                            color: '#64748b',
+                            overdue: [],
+                            incompleteCount: 0,
+                            totalCount: 0
+                        };
+                        parts.push(unassignedPart);
+                    }
+                    part = unassignedPart;
+                }
+                part.totalCount++;
+                if (!task.completed) {
+                    part.incompleteCount++;
+                    totalIncomplete++;
+                    const delay = getOverdueDays(task, todayIso);
+                    if (delay > 0) {
+                        totalOverdue++;
+                        if (delay > maxDelay) maxDelay = delay;
+                        part.overdue.push({
+                            id: cfg.key + ':' + task.id,
+                            sourceKey: cfg.key,
+                            sourceLabel: cfg.label,
+                            title: stripHtml(task.title || '').trim() || '(내용 없음)',
+                            startDate: formatIso(task.startDate),
+                            endDate: formatIso(task.endDate),
+                            endUtc: parseIsoDateUtc(task.endDate) || 0,
+                            weekName: weekNameById.get(task.weekId) || '',
+                            delayDays: delay
+                        });
+                    }
+                }
+            });
+        });
+
+        const overduePartsCount = parts.filter(p => p.overdue.length > 0).length;
+        return {
+            todayIso,
+            parts,
+            totalIncomplete,
+            totalOverdue,
+            overduePartsCount,
+            maxDelay,
+            showSourceChip: sourceFilter === 'all'
+        };
+    }
+
+    function sortItems(items) {
+        const copy = items.slice();
+        if (sortMode === 'end_asc') {
+            copy.sort((a, b) => a.endUtc - b.endUtc || b.delayDays - a.delayDays || a.title.localeCompare(b.title, 'ko'));
+        } else if (sortMode === 'title_asc') {
+            copy.sort((a, b) => a.title.localeCompare(b.title, 'ko') || b.delayDays - a.delayDays);
+        } else {
+            copy.sort((a, b) => b.delayDays - a.delayDays || a.endUtc - b.endUtc || a.title.localeCompare(b.title, 'ko'));
+        }
+        return copy;
+    }
+
+    function render() {
+        const model = computeModel();
+
+        document.getElementById('asOfLabel').textContent = model.todayIso + ' 기준';
+        const srcTag = document.getElementById('sourceTag');
+        const activeSrcs = sourceFilter === 'all' ? SOURCES : SOURCES.filter(s => s.key === sourceFilter);
+        const anyDirty = activeSrcs.some(s => sourceStates[s.key] && sourceStates[s.key].dirty);
+        srcTag.textContent = sourceFilter === 'all'
+            ? (anyDirty ? 'Flow · Flow2 (미저장 포함)' : 'Flow · Flow2')
+            : (sourceStates[sourceFilter].status);
+        srcTag.title = activeSrcs.map(s => s.label + ': ' + sourceStates[s.key].status).join(' | ');
+        srcTag.classList.toggle('dirty', anyDirty);
+
+        document.getElementById('kpiOverdue').textContent = String(model.totalOverdue);
+        document.getElementById('kpiOverdueParts').textContent = String(model.overduePartsCount);
+        document.getElementById('kpiTotalPartsUnit').textContent = '/ ' + model.parts.length;
+        document.getElementById('kpiIncomplete').textContent = String(model.totalIncomplete);
+        document.getElementById('kpiMaxDelay').textContent = String(model.maxDelay);
+
+        // Keep only existing part IDs in selection
+        const validIds = new Set(model.parts.map(p => p.id));
+        selectedPartIds.forEach(id => {
+            if (!validIds.has(id)) selectedPartIds.delete(id);
+        });
+
+        // 1. Part filter chips
+        const filterEl = document.getElementById('partFilters');
+        filterEl.innerHTML = '';
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'member-tag select-all' + (selectedPartIds.size === 0 ? ' active' : '');
+        allBtn.innerHTML = '전체 <span class="tag-count' + (model.totalOverdue > 0 ? ' has-overdue' : '') + '">' + model.totalOverdue + '</span>';
+        allBtn.addEventListener('click', () => {
+            selectedPartIds.clear();
+            render();
+        });
+        filterEl.appendChild(allBtn);
+
+        model.parts.forEach(part => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'member-tag' + (selectedPartIds.has(part.id) ? ' active' : '');
+            btn.style.setProperty('--tag-color', part.color);
+            const prefix = model.showSourceChip ? '[' + part.sourceLabel + '] ' : '';
+            btn.innerHTML =
+                escapeHtml(prefix + part.name) +
+                ' <span class="tag-count' + (part.overdue.length > 0 ? ' has-overdue' : '') + '">' +
+                part.overdue.length +
+                '</span>';
+            btn.addEventListener('click', () => {
+                if (selectedPartIds.has(part.id)) {
+                    selectedPartIds.delete(part.id);
+                } else {
+                    selectedPartIds.add(part.id);
+                }
+                render();
+            });
+            filterEl.appendChild(btn);
+        });
+
+        // 2. Distribution bars
+        const distSection = document.getElementById('distSection');
+        const distBars = document.getElementById('distBars');
+        const distMeta = document.getElementById('distMeta');
+        const maxPartOverdue = model.parts.reduce((m, p) => Math.max(m, p.overdue.length), 0);
+
+        if (model.parts.length === 0 || model.totalOverdue === 0) {
+            distSection.style.display = 'none';
+        } else {
+            distSection.style.display = 'block';
+            distMeta.textContent = '총 ' + model.totalOverdue + '건 초과';
+            const ordered = model.parts.slice().sort((a, b) => b.overdue.length - a.overdue.length);
+            distBars.innerHTML = ordered.map(p => {
+                const pct = maxPartOverdue > 0 ? Math.round((p.overdue.length / maxPartOverdue) * 100) : 0;
+                const zeroCls = p.overdue.length === 0 ? ' zero' : '';
+                const labelText = (model.showSourceChip ? '[' + p.sourceLabel + '] ' : '') + p.name;
+                return (
+                    '<div class="dist-row">' +
+                    '<span class="dist-name" title="' + escapeHtml(labelText) + '">' + escapeHtml(labelText) + '</span>' +
+                    '<div class="dist-track"><div class="dist-fill" style="width:' + pct + '%;background:' + (p.overdue.length > 0 ? p.color : '#cbd5e1') + ';"></div></div>' +
+                    '<span class="dist-count' + zeroCls + '">' + p.overdue.length + '건</span>' +
+                    '</div>'
+                );
+            }).join('');
+        }
+
+        // 3. Part cards grid
+        const container = document.getElementById('partsContainer');
+        const q = searchQuery.trim().toLowerCase();
+
+        if (model.parts.length === 0) {
+            container.className = '';
+            container.innerHTML =
+                '<div class="board-empty">' +
+                '<div>표시할 Flow 데이터가 없습니다.</div>' +
+                '<div style="font-size:12.5px;color:#94a3b8;">Weekly Flow 또는 Weekly Flow2에서 파트와 업무를 작성하거나 JSON 파일을 불러온 뒤 다시 확인하세요.</div>' +
+                '</div>';
+            return;
+        }
+
+        const visibleParts = model.parts
+            .filter(p => selectedPartIds.size === 0 || selectedPartIds.has(p.id))
+            .map(p => {
+                const filteredItems = q
+                    ? p.overdue.filter(it =>
+                        it.title.toLowerCase().includes(q) ||
+                        it.weekName.toLowerCase().includes(q) ||
+                        it.endDate.toLowerCase().includes(q) ||
+                        p.name.toLowerCase().includes(q)
+                    )
+                    : p.overdue;
+                return {
+                    ...p,
+                    filteredItems: sortItems(filteredItems)
+                };
+            })
+            .filter(p => {
+                if (q) return p.filteredItems.length > 0;
+                if (onlyOverdueParts && selectedPartIds.size === 0) return p.filteredItems.length > 0;
+                return true;
+            });
+
+        if (visibleParts.length === 0) {
+            container.className = '';
+            const emptyMsg = q
+                ? '검색 조건에 일치하는 일정 초과 항목이 없습니다.'
+                : '일정 초과 항목이 없습니다.';
+            container.innerHTML =
+                '<div class="board-empty">' +
+                '<div>' + escapeHtml(emptyMsg) + '</div>' +
+                '</div>';
+            return;
+        }
+
+        container.className = 'parts-grid';
+        container.innerHTML = visibleParts.map(p => {
+            const count = p.filteredItems.length;
+            const badgeCls = count > 0 ? 'overdue' : 'ok';
+            const badgeText = count > 0 ? '초과 ' + count + '건' : '초과 없음';
+
+            const bodyHtml = count === 0
+                ? '<div class="part-empty">일정 초과 항목 없음</div>'
+                : '<div class="part-list">' + p.filteredItems.map(it => (
+                    '<div class="overdue-item">' +
+                    '<div class="overdue-item-top">' +
+                    '<div class="overdue-item-title">' + escapeHtml(it.title) + '</div>' +
+                    '<span class="overdue-delay">+' + it.delayDays + '일</span>' +
+                    '</div>' +
+                    '<div class="overdue-item-meta">' +
+                    '<span class="overdue-week" title="' + escapeHtml(it.weekName) + '">' + escapeHtml(it.weekName || '주차 미지정') + '</span>' +
+                    '<span class="overdue-dates">' + escapeHtml(it.startDate) + ' ~ ' + escapeHtml(it.endDate) + '</span>' +
+                    '</div>' +
+                    '</div>'
+                )).join('') + '</div>';
+
+            return (
+                '<section class="part-card" style="--part-color:' + p.color + ';">' +
+                '<div class="part-header">' +
+                '<div class="part-name-wrap">' +
+                '<span class="part-dot"></span>' +
+                (model.showSourceChip ? '<span class="part-src-chip ' + (p.sourceKey === 'flow2' ? 'flow2' : '') + '">' + escapeHtml(p.sourceLabel) + '</span>' : '') +
+                '<span class="part-name" title="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</span>' +
+                '</div>' +
+                '<div class="part-badges">' +
+                '<span class="part-badge ok">미완료 ' + p.incompleteCount + '</span>' +
+                '<span class="part-badge ' + badgeCls + '">' + badgeText + '</span>' +
+                '</div>' +
+                '</div>' +
+                bodyHtml +
+                '</section>'
+            );
+        }).join('');
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', loadFlowData);
+    document.getElementById('openFlowBtn').addEventListener('click', () => {
+        window.location.href = 'flow.html';
+    });
+    document.getElementById('openFlow2Btn').addEventListener('click', () => {
+        window.location.href = 'flow2.html';
+    });
+    document.querySelectorAll('.source-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sourceFilter = btn.dataset.source || 'all';
+            document.querySelectorAll('.source-btn').forEach(b => b.classList.toggle('active', b === btn));
+            selectedPartIds.clear();
+            render();
+        });
+    });
+    document.getElementById('onlyOverdueParts').addEventListener('change', (e) => {
+        onlyOverdueParts = !!e.target.checked;
+        render();
+    });
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+        sortMode = e.target.value;
+        render();
+    });
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value || '';
+        render();
+    });
+
+    // Reflect changes if Flow or Flow2 updates localStorage from another context
+    window.addEventListener('storage', (e) => {
+        if (
+            e.key === 'weekly_flow_default' || e.key === 'weekly_flow_dirty' ||
+            e.key === 'weekly_flow2_default' || e.key === 'weekly_flow2_dirty'
+        ) {
+            loadFlowData();
+        }
+    });
+
+    loadFlowData();
+})();
+</script>
+</body>
+</html>

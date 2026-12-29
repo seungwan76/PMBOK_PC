@@ -172,7 +172,7 @@
             <button class="nav-btn" id="todayBtn">오늘</button>
         </div>
         <div class="month-title-wrap">
-            <svg id="saveIcon" class="cursor-pointer" style="width: 32px; height: 32px; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="서버에 저장 (default_calender.json / calender_sticky.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="32" height="32" rx="4" /><line x1="16" y1="4" x2="16" y2="14" /><line x1="32" y1="4" x2="32" y2="14" /><line x1="8" y1="20" x2="40" y2="20" /><rect x="14" y="26" width="6" height="6" fill="currentColor" stroke="none" /><rect x="28" y="26" width="6" height="6" fill="currentColor" stroke="none" /></svg>
+            <svg id="saveIcon" class="cursor-pointer" style="width: 32px; height: 32px; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="서버에 저장 (default_calendar.json / calender_sticky.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="32" height="32" rx="4" /><line x1="16" y1="4" x2="16" y2="14" /><line x1="32" y1="4" x2="32" y2="14" /><line x1="8" y1="20" x2="40" y2="20" /><rect x="14" y="26" width="6" height="6" fill="currentColor" stroke="none" /><rect x="28" y="26" width="6" height="6" fill="currentColor" stroke="none" /></svg>
             <h2 id="monthYear">Year Month</h2>
         </div>
         <div class="right-controls" style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
@@ -204,7 +204,7 @@
             <input type="date" id="memoEndDate" style="flex:1; padding:2px; border:1px solid #ccc; border-radius:3px; outline:none;">
             <input type="color" id="memoColor" value="#ffeb3b" style="width:30px; height:24px; padding:0; border:none; cursor:pointer;" title="메모 색상">
         </div>
-        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요... (드래그 후 우클릭: 취소선)"></div>
+        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요... (드래그 후 Ctrl+5 또는 우클릭: 취소선)"></div>
         <div class="sticky-footer">
             <button id="deleteMemoBtn" class="btn-danger">삭제</button>
             <button id="saveMemoBtn" class="btn-primary">저장</button>
@@ -350,7 +350,7 @@
 
         let applyCalData = null;
         try {
-            const savedResponse = await fetch('default_calender.json?_t=' + ts, { cache: 'no-store' });
+            const savedResponse = await fetch('default_calendar.json?_t=' + ts, { cache: 'no-store' });
             if (savedResponse.status === 404) {
                 try {
                     localStorage.removeItem('calender_data');
@@ -372,7 +372,15 @@
                 applyCalData = localCalData;
             }
         } catch (error) {
-            applyCalData = localCalData;
+            if (window.location.protocol === 'file:') {
+                try {
+                    localStorage.removeItem('calender_data');
+                    localStorage.removeItem('calender_hash');
+                } catch (e) {}
+                applyCalData = null;
+            } else {
+                applyCalData = localCalData;
+            }
         }
 
         if (applyCalData) {
@@ -549,16 +557,29 @@
 
         DOM.saveIcon.addEventListener('click', saveSelectedMemberData);
 
-        document.getElementById('exportCalBtn').addEventListener('click', () => {
+        document.getElementById('exportCalBtn').addEventListener('click', async () => {
             const now = new Date();
             const dStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            const fileName = 'default_calendar.json';
             const payload = { ...buildCalPayload(), ...buildStickyPayload() };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const jsonText = JSON.stringify(payload, null, 2);
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                try {
+                    const res = await window.__PMBOK_SAVE_FILE__(fileName, jsonText, 'JSON Files', ['json']);
+                    if (res && !res.ok && !res.canceled && res.error) showToast(`저장 실패: ${res.error}`, true);
+                    return;
+                } catch (err) {
+                    showToast(`저장 실패: ${err.message || err}`, true);
+                    return;
+                }
+            }
+            const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url; a.download = `calender-${dStr}.json`;
-            a.click(); URL.revokeObjectURL(url);
-            showToast('JSON 파일로 내보냈습니다.');
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            // exported silently
         });
         document.getElementById('importCalBtn').addEventListener('click', () => document.getElementById('importCalInput').click());
         document.getElementById('importCalInput').addEventListener('change', async (e) => {
@@ -675,13 +696,26 @@
             closeMemoModal();
             renderCalendar();
         });
-        document.getElementById('memoTextarea').addEventListener('contextmenu', (e) => {
+        const memoEditor = document.getElementById('memoTextarea');
+        const toggleMemoStrike = () => {
             const sel = window.getSelection();
-            if (sel.rangeCount > 0 && !sel.isCollapsed) {
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
                 const range = sel.getRangeAt(0);
-                if (e.currentTarget.contains(range.commonAncestorContainer)) {
-                    e.preventDefault();
+                if (memoEditor.contains(range.commonAncestorContainer)) {
                     document.execCommand('strikeThrough', false, null);
+                    return true;
+                }
+            }
+            return false;
+        };
+        memoEditor.addEventListener('contextmenu', (e) => {
+            if (toggleMemoStrike()) e.preventDefault();
+        });
+        memoEditor.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '5' || e.code === 'Digit5' || e.code === 'Numpad5')) {
+                if (toggleMemoStrike()) {
+                    e.preventDefault();
+                    e.stopPropagation();
                 }
             }
         });
@@ -1014,7 +1048,7 @@
 
             DOM.saveIcon.style.transform = "scale(1.5)";
             setTimeout(() => DOM.saveIcon.style.transform = "none", 200);
-            showToast('✅ 서버에 저장되었습니다.');
+            showSaveDoneModal();
             return;
         } catch (e) {
             console.warn("서버 저장 실패, 로컬 다운로드로 폴백:", e);
@@ -1023,11 +1057,48 @@
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 4));
         const downloadAnchorNode = document.createElement('a');
         downloadAnchorNode.setAttribute("href", dataStr);
-        downloadAnchorNode.setAttribute("download", "default_calender.json");
+        downloadAnchorNode.setAttribute("download", "default_calendar.json");
         document.body.appendChild(downloadAnchorNode); 
         downloadAnchorNode.click();
         downloadAnchorNode.remove();
-        showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
+        showToast('서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
+    }
+
+    function showSaveDoneModal() {
+        const existing = document.getElementById('ypmbok-save-done-overlay');
+        if (existing) existing.remove();
+        const overlay = document.createElement('div');
+        overlay.id = 'ypmbok-save-done-overlay';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+        const card = document.createElement('div');
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-modal', 'true');
+        card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+        const msg = document.createElement('div');
+        msg.textContent = '저장 완료';
+        msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '확인';
+        btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+        const close = () => {
+            document.removeEventListener('keydown', onKey);
+            if (overlay.parentNode) overlay.remove();
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape' || e.key === 'Enter') {
+                e.preventDefault();
+                close();
+            }
+        };
+        btn.addEventListener('click', close);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+        document.addEventListener('keydown', onKey);
+        card.appendChild(msg);
+        card.appendChild(btn);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+        btn.focus();
     }
 
     init();

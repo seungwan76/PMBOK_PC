@@ -312,7 +312,7 @@
         window.currentBarMap = {};
         window.currentChartLabels = { items: new Map(), summaries: new Map(), projects: new Map() };
         window.pendingFocusItemId = null;
-        window.currentPxPerWorkDay = 25;
+        window.currentPxPerCalDay = 25;
         window.ganttChartZoom = 1.0;
         try {
             const savedZoom = parseFloat(localStorage.getItem('gantt_chart_zoom'));
@@ -342,35 +342,28 @@
         // 드래그 앤 드롭 상태 변수
         let draggedItemId = null;
 
+        function getCurrentWeekMondayStr() {
+            const today = new Date();
+            const day = today.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffToMonday);
+            const y = monday.getFullYear();
+            const m = String(monday.getMonth() + 1).padStart(2, '0');
+            const d = String(monday.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
         const DEFAULT_SAMPLE_DATA = [
             {
-                "id": "p1", "name": "비안전제어기기 2.0", "type": "project", "collapsed": false,
+                "id": "p1", "name": "Sample Project", "type": "project", "collapsed": false,
                 "children": [
                     {
-                        "id": "g1", "name": "IOM", "type": "group", "collapsed": false,
+                        "id": "g1", "name": "Sample Group", "type": "group", "collapsed": false,
                         "children": [
                             {
-                                "id": "t1", "name": "DO", "type": "task", "collapsed": false,
+                                "id": "t1", "name": "Sample Task", "type": "task", "collapsed": false,
                                 "children": [
-                                    { "id": "i1", "name": "설정 초기화", "start": "2026-03-01", "duration": 5, "type": "item", "status": "완료" },
-                                    { "id": "i2", "name": "통신 채널 연결", "start": "2026-03-07", "duration": 4, "type": "item", "status": "진행 중" }
-                                ]
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                "id": "p2", "name": "안전제어기기 개발문서", "type": "project", "collapsed": false,
-                "children": [
-                    {
-                        "id": "g2", "name": "문서 설계", "type": "group", "collapsed": false,
-                        "children": [
-                            {
-                                "id": "t2", "name": "사양서 작성", "type": "task", "collapsed": false,
-                                "children": [
-                                    { "id": "i3", "name": "초안 검토", "start": "2026-03-12", "duration": 3, "type": "item", "status": "지연진행" },
-                                    { "id": "i4", "name": "최종 승인", "start": "2026-03-16", "duration": 2, "type": "item", "status": "시작 전" }
+                                    { "id": "i1", "name": "Sample Item", "start": getCurrentWeekMondayStr(), "duration": 5, "type": "item", "status": "진행 중" }
                                 ]
                             }
                         ]
@@ -809,6 +802,39 @@
                 cur.setDate(cur.getDate() + 1); 
             }
             return count;
+        }
+
+        function getCalendarDaysDiff(startDate, endDate) {
+            const s = parseLocalDate(startDate);
+            const e = parseLocalDate(endDate);
+            if (!s || !e) return 0;
+            const sUtc = Date.UTC(s.getFullYear(), s.getMonth(), s.getDate());
+            const eUtc = Date.UTC(e.getFullYear(), e.getMonth(), e.getDate());
+            return Math.round((eUtc - sUtc) / 86400000);
+        }
+
+        function addCalendarDays(dateInput, delta) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate() + Math.trunc(Number(delta) || 0));
+        }
+
+        function getLastWorkingDayOnOrBefore(dateInput) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            const cur = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            while (cur.getDay() === 0 || cur.getDay() === 6) {
+                cur.setDate(cur.getDate() - 1);
+            }
+            return cur;
+        }
+
+        // Mermaid excludes weekends adjusts endTime while keeping a linear calendar-day axis,
+        // so the rendered right edge equals the day boundary immediately after the last working day.
+        function getMermaidRenderEndDate(startDate, durationInput) {
+            const endWork = getWorkEndDate(startDate, durationInput);
+            if (!endWork) return null;
+            return new Date(endWork.getFullYear(), endWork.getMonth(), endWork.getDate() + 1);
         }
 
         // --- 3. 이미지 모달 조작 함수들 (확대/축소/이동) ---
@@ -1709,8 +1735,27 @@
                     const bw = parseFloat(bar.getAttribute('width')) || 0;
                     const by = parseFloat(bar.getAttribute('y')) || 0;
                     const bh = parseFloat(bar.getAttribute('height')) || 0;
-                    const brx = bar.getAttribute('rx') || '3';
-                    const bry = bar.getAttribute('ry') || '3';
+
+                    const isGroupBar = rowData.node.type === 'summary' && rowData.node.nodeType === 'group';
+                    const isTaskBar = rowData.node.type === 'summary' && rowData.node.nodeType === 'task';
+                    const isItemBar = rowData.node.type === 'item';
+
+                    // Trim TASK & ITEM bar height by 10% top and 10% bottom (80% height, centered on title midline)
+                    const barY = (isTaskBar || isItemBar) ? by + bh * 0.1 : by;
+                    const barH = (isTaskBar || isItemBar) ? bh * 0.8 : bh;
+                    if (isTaskBar || isItemBar) {
+                        bar.setAttribute('y', barY.toFixed(2));
+                        bar.setAttribute('height', barH.toFixed(2));
+                    }
+
+                    // Keep GROUP bars crisp/rectangular; round TASK & ITEM bar ends into pill shapes for visual distinction
+                    const barRadius = (isTaskBar || isItemBar)
+                        ? Math.max(0, Math.min(barH / 2, bw / 2))
+                        : (isGroupBar ? 2 : (parseFloat(bar.getAttribute('rx')) || 3));
+                    const brx = barRadius.toFixed(1);
+                    const bry = barRadius.toFixed(1);
+                    bar.setAttribute('rx', brx);
+                    bar.setAttribute('ry', bry);
                     
                     const hierarchyStr = rowData.node.hierarchy;
                     const nodeName = rowData.node.name;
@@ -1731,14 +1776,18 @@
                         bar.style.fill = trackFill;
                         bar.style.stroke = barStroke;
 
-                        if (pct > 0 && bw > 2 && bh > 2) {
+                        if (pct > 0 && bw > 2 && barH > 2) {
+                            const progW = Math.max(1, (bw - 1) * pct / 100);
                             const progRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
                             progRect.setAttribute('x', (bx + 0.5).toString());
-                            progRect.setAttribute('y', (by + 0.5).toString());
-                            progRect.setAttribute('width', Math.max(1, (bw - 1) * pct / 100).toString());
-                            progRect.setAttribute('height', (bh - 1).toString());
-                            progRect.setAttribute('rx', brx);
-                            progRect.setAttribute('ry', bry);
+                            progRect.setAttribute('y', (barY + 0.5).toString());
+                            progRect.setAttribute('width', progW.toString());
+                            progRect.setAttribute('height', (barH - 1).toString());
+                            const progRadius = isTaskBar
+                                ? Math.max(0, Math.min((barH - 1) / 2, progW / 2))
+                                : barRadius;
+                            progRect.setAttribute('rx', progRadius.toFixed(1));
+                            progRect.setAttribute('ry', progRadius.toFixed(1));
                             progRect.style.fill = progressFill;
                             progRect.style.stroke = 'none';
                             progRect.style.pointerEvents = 'none';
@@ -1827,39 +1876,33 @@
                 const todayLocal = parseLocalDate(new Date());
                 const padStartBar = barMap['dummy_global_padding'];
                 const padEndBar = barMap['dummy_global_padding_end'];
-                const padStartWorkD = getFirstWorkingDayOnOrAfter(actualMinD);
-                const padEndWorkD = getFirstWorkingDayOnOrAfter(actualMaxD);
 
-                let pxPerWorkDay = cfg.dayWidth;
+                // Mermaid time axis is strictly linear in calendar days (Sat/Sun included).
+                // Derive exact px/calendar-day directly from the two anchor padding bars.
+                let pxPerCalDay = cfg.dayWidth;
                 let todayX = null;
 
-                if (padStartBar && padEndBar && padStartWorkD && padEndWorkD) {
+                if (padStartBar && padEndBar) {
                     const xStart = parseFloat(padStartBar.getAttribute('x'));
                     const xEnd = parseFloat(padEndBar.getAttribute('x'));
                     const wStart = parseFloat(padStartBar.getAttribute('width')) || cfg.dayWidth;
-                    const diffWorkDays = getWorkingDaysCount(padStartWorkD, padEndWorkD) - 1;
-                    if (!isNaN(xStart) && !isNaN(xEnd) && diffWorkDays > 0 && xEnd > xStart) {
-                        pxPerWorkDay = (xEnd - xStart) / diffWorkDays;
+                    const diffCalDays = getCalendarDaysDiff(actualMinD, actualMaxD);
+                    if (!isNaN(xStart) && !isNaN(xEnd) && diffCalDays > 0 && xEnd > xStart) {
+                        pxPerCalDay = (xEnd - xStart) / diffCalDays;
                     } else if (wStart > 0) {
-                        pxPerWorkDay = wStart;
+                        pxPerCalDay = wStart;
                     }
                     if (!isNaN(xStart) && todayLocal) {
-                        let workOffset = 0;
+                        // 주말인 경우 직전 금요일 우측 경계(토요일 00:00 선)에 표시
+                        let todayAnchor = todayLocal;
                         if (todayLocal.getDay() === 0 || todayLocal.getDay() === 6) {
-                            // 주말인 경우 직전 금요일 우측 경계에 표시
-                            const prevFri = shiftWorkingDays(todayLocal, -1);
-                            if (prevFri && prevFri >= padStartWorkD) {
-                                workOffset = getWorkingDaysCount(padStartWorkD, prevFri);
-                            }
-                        } else if (todayLocal >= padStartWorkD) {
-                            workOffset = getWorkingDaysCount(padStartWorkD, todayLocal) - 1;
-                        } else {
-                            workOffset = -(getWorkingDaysCount(todayLocal, padStartWorkD) - 1);
+                            const prevFri = getLastWorkingDayOnOrBefore(todayLocal);
+                            if (prevFri) todayAnchor = addCalendarDays(prevFri, 1) || todayLocal;
                         }
-                        todayX = xStart + workOffset * pxPerWorkDay;
+                        todayX = xStart + getCalendarDaysDiff(actualMinD, todayAnchor) * pxPerCalDay;
                     }
                 }
-                window.currentPxPerWorkDay = Math.max(1, pxPerWorkDay);
+                window.currentPxPerCalDay = Math.max(0.5, pxPerCalDay);
 
                 if (todayX !== null && todayLocal && todayX >= LEFT_PADDING - 5 && todayX <= fixedWidth + 20) {
                     const svgViewBox = svgEl.viewBox && svgEl.viewBox.baseVal ? svgEl.viewBox.baseVal : null;
@@ -2056,19 +2099,19 @@
                         todayEndObj.setDate(todayEndObj.getDate() + 7);
                         const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
                         
-                        const totalWorkDays = getWorkingDaysCount(actualMinD, actualMaxD);
-                        let pxPerDay = cfg.dayWidth;
-                        if (totalWorkDays > 0) {
+                        const totalCalDays = getCalendarDaysDiff(actualMinD, actualMaxD);
+                        let pxPerCalDay = window.currentPxPerCalDay || cfg.dayWidth;
+                        if (totalCalDays > 0 && !window.currentPxPerCalDay) {
                             const scrollFixedWidth = computeChartWidth(actualMinD, actualMaxD);
-                            pxPerDay = (scrollFixedWidth - LEFT_PADDING - 35) / totalWorkDays;
+                            pxPerCalDay = (scrollFixedWidth - LEFT_PADDING - 35) / totalCalDays;
                         }
                         
-                        // 차트 시작점(actualMinD)부터 타겟 날짜까지의 작업일수
-                        const daysOffset = Math.max(0, getWorkingDaysCount(actualMinD, targetDateObj) - 1);
+                        // 차트 시작점(actualMinD)부터 타겟 날짜까지의 캘린더 일수
+                        const daysOffset = Math.max(0, getCalendarDaysDiff(actualMinD, targetDateObj));
                         const zoom = window.ganttChartZoom || 1;
                         
                         // 타겟 날짜의 X 좌표 (SVG 내부 기준 * 배율)
-                        const targetX = (35 + (daysOffset * pxPerDay) + LEFT_PADDING) * zoom;
+                        const targetX = (35 + (daysOffset * pxPerCalDay) + LEFT_PADDING) * zoom;
                         
                         // 화면 중앙에 오도록 scrollLeft 계산
                         const viewportWidth = scrollViewport.clientWidth || 800;
@@ -2106,7 +2149,16 @@
 
             const origStartDate = getFirstWorkingDayOnOrAfter(item.start || new Date());
             const origDuration = Math.max(1, parseInt(item.duration, 10) || 1);
-            const pxPerDay = Math.max(1, window.currentPxPerWorkDay || getViewConfig().dayWidth);
+            const origEndWorkDate = getWorkEndDate(origStartDate, origDuration) || origStartDate;
+            const origRenderEndDate = getMermaidRenderEndDate(origStartDate, origDuration) || addCalendarDays(origStartDate, 1);
+            const origBarH = parseFloat(barEl.getAttribute('height')) || 0;
+            const pxPerCalDay = Math.max(0.5, window.currentPxPerCalDay || getViewConfig().dayWidth);
+            const svgEl = barEl.ownerSVGElement;
+            const svgRect = svgEl ? svgEl.getBoundingClientRect() : null;
+            const svgVb = (svgEl && svgEl.viewBox && svgEl.viewBox.baseVal) ? svgEl.viewBox.baseVal : null;
+            const svgScaleX = (svgVb && svgVb.width > 0 && svgRect && svgRect.width > 0)
+                ? (svgRect.width / svgVb.width)
+                : (window.ganttChartZoom || 1);
             const startClientX = e.clientX;
             const tooltip = document.getElementById('drag-date-tooltip');
 
@@ -2132,32 +2184,62 @@
             const onMove = (me) => {
                 const deltaX = me.clientX - startClientX;
                 if (Math.abs(deltaX) > 3) moved = true;
-                const zoom = window.ganttChartZoom || 1;
-                const deltaWorkDays = Math.round(deltaX / Math.max(0.5, pxPerDay * zoom));
+                // Map screen pixels directly to SVG calendar-day gridlines (1:1 with visible ticks)
+                const deltaSvgX = deltaX / Math.max(0.1, svgScaleX);
+                const deltaCalDays = Math.round(deltaSvgX / pxPerCalDay);
 
                 let previewX = origX;
                 let previewW = origW;
 
                 if (mode === 'move') {
-                    nextStartDate = shiftWorkingDays(origStartDate, deltaWorkDays) || origStartDate;
+                    let candidate = addCalendarDays(origStartDate, deltaCalDays) || origStartDate;
+                    if (candidate.getDay() === 0 || candidate.getDay() === 6) {
+                        candidate = deltaCalDays < 0
+                            ? (getLastWorkingDayOnOrBefore(candidate) || origStartDate)
+                            : (getFirstWorkingDayOnOrAfter(candidate) || origStartDate);
+                    }
+                    nextStartDate = candidate;
                     nextDuration = origDuration;
-                    previewX = origX + deltaWorkDays * pxPerDay;
-                    previewW = origW;
+                    const previewEnd = getMermaidRenderEndDate(nextStartDate, nextDuration);
+                    previewX = origX + getCalendarDaysDiff(origStartDate, nextStartDate) * pxPerCalDay;
+                    previewW = previewEnd
+                        ? Math.max(pxPerCalDay, getCalendarDaysDiff(nextStartDate, previewEnd) * pxPerCalDay)
+                        : origW;
                 } else if (mode === 'resize-start') {
-                    const clampedDelta = Math.min(origDuration - 1, deltaWorkDays);
-                    nextStartDate = shiftWorkingDays(origStartDate, clampedDelta) || origStartDate;
-                    nextDuration = Math.max(1, origDuration - clampedDelta);
-                    previewX = origX + clampedDelta * pxPerDay;
-                    previewW = Math.max(pxPerDay, origW - clampedDelta * pxPerDay);
+                    let candidate = addCalendarDays(origStartDate, deltaCalDays) || origStartDate;
+                    if (candidate.getDay() === 0 || candidate.getDay() === 6) {
+                        candidate = deltaCalDays < 0
+                            ? (getLastWorkingDayOnOrBefore(candidate) || origStartDate)
+                            : (getFirstWorkingDayOnOrAfter(candidate) || origStartDate);
+                    }
+                    if (candidate > origEndWorkDate) candidate = new Date(origEndWorkDate);
+                    nextStartDate = candidate;
+                    nextDuration = Math.max(1, getWorkingDaysCount(nextStartDate, origEndWorkDate));
+                    previewX = origX + getCalendarDaysDiff(origStartDate, nextStartDate) * pxPerCalDay;
+                    previewW = Math.max(pxPerCalDay, getCalendarDaysDiff(nextStartDate, origRenderEndDate) * pxPerCalDay);
                 } else if (mode === 'resize-end') {
                     nextStartDate = origStartDate;
-                    nextDuration = Math.max(1, origDuration + deltaWorkDays);
+                    const targetEndBoundary = addCalendarDays(origRenderEndDate, deltaCalDays) || origRenderEndDate;
+                    const targetEndInclusive = addCalendarDays(targetEndBoundary, -1) || origStartDate;
+                    if (targetEndInclusive <= origStartDate) {
+                        nextDuration = 1;
+                    } else {
+                        nextDuration = Math.max(1, getWorkingDaysCount(origStartDate, targetEndInclusive));
+                    }
+                    const previewEnd = getMermaidRenderEndDate(origStartDate, nextDuration);
                     previewX = origX;
-                    previewW = Math.max(pxPerDay, origW + deltaWorkDays * pxPerDay);
+                    previewW = previewEnd
+                        ? Math.max(pxPerCalDay, getCalendarDaysDiff(origStartDate, previewEnd) * pxPerCalDay)
+                        : origW;
                 }
 
                 barEl.setAttribute('x', previewX.toString());
                 barEl.setAttribute('width', previewW.toString());
+                if (origBarH > 0) {
+                    const pr = Math.max(0, Math.min(origBarH / 2, previewW / 2)).toFixed(1);
+                    barEl.setAttribute('rx', pr);
+                    barEl.setAttribute('ry', pr);
+                }
                 if (textEl) {
                     textEl.setAttribute('x', (previewX + previewW / 2).toString());
                 }
@@ -2314,7 +2396,15 @@
                     }
                 }
             } catch (err) {
-                window.treeData = localData ? localData : DEFAULT_SAMPLE_DATA;
+                if (window.location.protocol === 'file:') {
+                    try {
+                        localStorage.removeItem('gantt_default');
+                        localStorage.removeItem('gantt_hash');
+                    } catch (e) {}
+                    window.treeData = DEFAULT_SAMPLE_DATA;
+                } else {
+                    window.treeData = localData ? localData : DEFAULT_SAMPLE_DATA;
+                }
             }
             
             renderUI();
@@ -2333,25 +2423,73 @@
                 });
                 if (!res.ok) throw new Error('서버 오류');
                 try { localStorage.setItem('gantt_hash', dataStr); } catch (e) {}
-                showToast('✅ 서버에 저장되었습니다.');
+                showSaveDoneModal();
             } catch (err) {
                 console.error('서버 저장 실패:', err);
                 saveWBSFile('json');
-                showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
+                showToast('서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', true);
             }
         };
+
+        function showSaveDoneModal() {
+            const existing = document.getElementById('pmbok-save-done-overlay');
+            if (existing) existing.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'pmbok-save-done-overlay';
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card = document.createElement('div');
+            card.setAttribute('role', 'dialog');
+            card.setAttribute('aria-modal', 'true');
+            card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+            const msg = document.createElement('div');
+            msg.textContent = '저장 완료';
+            msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = '확인';
+            btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                if (overlay.parentNode) overlay.remove();
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape' || e.key === 'Enter') {
+                    e.preventDefault();
+                    close();
+                }
+            };
+            btn.addEventListener('click', close);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            document.addEventListener('keydown', onKey);
+            card.appendChild(msg);
+            card.appendChild(btn);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            btn.focus();
+        }
 
         async function saveWBSFile(format = 'json') {
             const now = new Date(); const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const dataStr = JSON.stringify(window.treeData, null, 2);
             const content = format === 'js' ? `window.autoLoadedData = ${dataStr};` : dataStr;
             const suggestedName = `gantt-${dateStr}.${format}`;
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                try {
+                    const res = await window.__PMBOK_SAVE_FILE__(suggestedName, content, format === 'js' ? 'JavaScript Files' : 'JSON Files', [format]);
+                    if (res && !res.ok && !res.canceled && res.error) showToast(`저장 실패: ${res.error}`, true);
+                    return;
+                } catch (err) {
+                    showToast(`저장 실패: ${err.message || err}`, true);
+                    return;
+                }
+            }
             if ('showSaveFilePicker' in window) {
                 try { const h = await window.showSaveFilePicker({ suggestedName }); const w = await h.createWritable(); await w.write(content); await w.close(); return; } catch (e) {}
             }
             const blob = new Blob([content], { type: format === 'js' ? "application/javascript" : "application/json" });
             const url = URL.createObjectURL(blob), link = document.createElement("a");
-            link.href = url; link.download = suggestedName; link.click(); URL.revokeObjectURL(url);
+            link.href = url; link.download = suggestedName; document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
         function triggerFileSelect() { document.getElementById('file-selector').click(); }
         function readWBSFile(event) {
@@ -2377,12 +2515,30 @@
         }
         function downloadChartImage() {
             const os = mermaidContainer.querySelector('svg'); if (!os) return;
-            const svg = os.cloneNode(true); const sd = new XMLSerializer().serializeToString(svg);
+            const w = Math.max(1, os.clientWidth || (os.viewBox && os.viewBox.baseVal ? os.viewBox.baseVal.width : 0) || Math.ceil(os.getBoundingClientRect().width) || 1200);
+            const h = Math.max(1, os.clientHeight || (os.viewBox && os.viewBox.baseVal ? os.viewBox.baseVal.height : 0) || Math.ceil(os.getBoundingClientRect().height) || 600);
+            const svg = os.cloneNode(true);
+            svg.setAttribute('width', w);
+            svg.setAttribute('height', h);
+            const sd = new XMLSerializer().serializeToString(svg);
             const cv = document.createElement("canvas"); const ct = cv.getContext("2d"); const img = new Image();
-            img.onload = () => {
-                cv.width = os.clientWidth * 2; cv.height = os.clientHeight * 2; ct.scale(2, 2);
-                ct.fillStyle = window.isDarkMode ? '#1e293b' : "white"; ct.fillRect(0, 0, os.clientWidth, os.clientHeight);
-                ct.drawImage(img, 0, 0); const ln = document.createElement("a"); ln.download = `Gantt_Export.png`; ln.href = cv.toDataURL(); ln.click();
+            img.onload = async () => {
+                cv.width = w * 2; cv.height = h * 2; ct.scale(2, 2);
+                ct.fillStyle = window.isDarkMode ? '#1e293b' : "white"; ct.fillRect(0, 0, w, h);
+                ct.drawImage(img, 0, 0);
+                const dataUrl = cv.toDataURL('image/png');
+                if (typeof window.__PMBOK_SAVE_DATA_URL__ === 'function') {
+                    try {
+                        const res = await window.__PMBOK_SAVE_DATA_URL__('Gantt_Export.png', dataUrl, 'PNG Image', ['png']);
+                        if (res && !res.ok && !res.canceled && res.error) showToast(`이미지 저장 실패: ${res.error}`, true);
+                        return;
+                    } catch (err) {
+                        showToast(`이미지 저장 실패: ${err.message || err}`, true);
+                        return;
+                    }
+                }
+                const ln = document.createElement("a"); ln.download = `Gantt_Export.png`; ln.href = dataUrl;
+                document.body.appendChild(ln); ln.click(); document.body.removeChild(ln);
             };
             img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(sd)));
         }

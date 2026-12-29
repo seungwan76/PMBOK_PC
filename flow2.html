@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Weekly Etc Flow - Team Task Board</title>
+  <title>Weekly Flow2 - Team Task Board</title>
   <!-- Tailwind CSS (Offline Local) -->
   <script src="./tailwind-cdn.js"></script>
   
@@ -124,10 +124,11 @@
         position: absolute; left: 50%; margin-left: -1.5px; width: 3px;
         background-color: var(--indigo-400); transition: background-color 0.3s;
     }
-    .task-line.completed { background-color: var(--emerald-300); }
+    .task-line.completed { background-color: #10b981; }
+    .task-line.overdue { background-color: #dc2626; }
     .selected .task-line {
-        background-color: var(--red-500) !important;
-        box-shadow: 0 0 8px rgba(239,68,68,0.8) !important;
+        background-color: #eab308 !important;
+        box-shadow: 0 0 8px rgba(234,179,8,0.85) !important;
     }
 
     .arrow-drag {
@@ -139,21 +140,47 @@
     .arrow-drag.bottom { bottom: 0; align-items: flex-end; }
 
     .arrow-up { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--indigo-400); transition: border-bottom-color 0.3s; }
-    .arrow-up.completed { border-bottom-color: var(--emerald-300); }
-    .selected .arrow-up { border-bottom-color: var(--red-500) !important; }
+    .arrow-up.completed { border-bottom-color: #10b981; }
+    .arrow-up.overdue { border-bottom-color: #dc2626; }
+    .selected .arrow-up { border-bottom-color: #eab308 !important; }
 
     .arrow-down { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--indigo-400); transition: border-top-color 0.3s; }
-    .arrow-down.completed { border-top-color: var(--emerald-300); }
-    .selected .arrow-down { border-top-color: var(--red-500) !important; }
+    .arrow-down.completed { border-top-color: #10b981; }
+    .arrow-down.overdue { border-top-color: #dc2626; }
+    .selected .arrow-down { border-top-color: #eab308 !important; }
+
+    .task-card-wrapper {
+        position: relative; width: 220px; margin: 16px auto; z-index: 30;
+    }
+    .task-card-wrapper .task-card {
+        width: 100%; margin: 0;
+    }
 
     .task-card { 
         position: relative; z-index: 30 !important; width: 220px; background: white; border: 1px solid var(--border); border-radius: 0.75rem; 
         box-shadow: 0 2px 8px -3px rgba(0,0,0,0.08); display: flex; flex-direction: column; overflow: hidden; transition: all 0.3s; 
         margin: 16px auto; 
     }
-    .task-card.selected-card { border-color: var(--red-400) !important; box-shadow: 0 0 0 1px var(--red-400), 0 4px 12px -4px rgba(0,0,0,0.1) !important; }
+    .task-card.selected-card { border-color: #eab308 !important; box-shadow: 0 0 0 2px rgba(234,179,8,0.45), 0 4px 12px -4px rgba(234,179,8,0.25) !important; }
     .task-card:hover { box-shadow: 0 4px 12px -4px rgba(0,0,0,0.1); border-color: var(--indigo-100); transform: translateY(-1px); }
     .task-card.completed { background: rgba(249,250,251,0.95); border-color: rgba(209,250,229,0.5); }
+    .task-card.overdue {
+        background: #fef2f2;
+        border: 2px solid #dc2626;
+        box-shadow: 0 0 0 3px rgba(239,68,68,0.24), 0 6px 14px -4px rgba(220,38,38,0.28);
+    }
+    .task-card.overdue.selected-card {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 3px rgba(234,179,8,0.65), 0 6px 14px -4px rgba(220,38,38,0.3) !important;
+    }
+    .task-card.overdue .drag-handle { background: #fee2e2; border-right-color: #fca5a5; }
+    .task-card.overdue .task-title { color: #450a0a; font-weight: 600; }
+    .overdue-focus-badge {
+        position: absolute; top: -11px; left: 8px; z-index: 45;
+        padding: 2px 6px; border-radius: 4px; background: #dc2626; color: #ffffff;
+        font-size: 9px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2); pointer-events: none; white-space: nowrap;
+    }
     .task-card.dragging { opacity: 0.2; transform: scale(0.95); }
 
     .drag-handle { position: absolute; left: 0; top: 0; bottom: 0; width: 1.5rem; display: flex; align-items: center; justify-content: center; cursor: grab; background: var(--gray-50); border-right: 1px solid var(--border); touch-action: none; z-index: 10; transition: background 0.2s; }
@@ -227,7 +254,7 @@
     <div style="display: flex; align-items: center; gap: 0.75rem;">
       <div onclick="handleSaveDefaultFlow()" title="기본 흐름으로 저장" class="logo-box" id="logo-icon-wrapper"></div>
       <div>
-        <h1 style="font-size: 1.25rem; font-weight: 700; line-height: 1; margin-bottom: 0.25rem;">Weekly Etc Flow</h1>
+        <h1 style="font-size: 1.25rem; font-weight: 700; line-height: 1; margin-bottom: 0.25rem;">Weekly Flow2</h1>
         <p style="font-size: 11px; font-weight: 500; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.05em;">Team Task Board</p>
       </div>
     </div>
@@ -429,13 +456,23 @@
     const loadData = async () => {
       let localData = null;
       let loadedHash = null;
+      let isLocalDirty = false;
 
       try {
-        const saved = localStorage.getItem('weekly_flow_etc_default');
+        const saved = localStorage.getItem('weekly_flow2_default');
         if (saved) localData = JSON.parse(saved);
-        loadedHash = localStorage.getItem('weekly_flow_etc_hash');
+        loadedHash = localStorage.getItem('weekly_flow2_hash');
+        isLocalDirty = localStorage.getItem('weekly_flow2_dirty') === '1';
       } catch (e) {
         console.warn('로컬 스토리지를 불러올 수 없습니다.', e);
+      }
+
+      // Preserve unsaved edits/imports across page navigation until YPmbok.exe exits or explicitly saved
+      if (isLocalDirty && localData && Array.isArray(localData.members)) {
+        appData = localData;
+        fixWeeksOrder();
+        renderBoard();
+        return;
       }
 
       if (window.defaultFlowExData && window.defaultFlowExData.members) {
@@ -443,22 +480,22 @@
         const currentFileHash = JSON.stringify(window.defaultFlowExData);
         if (!localData || loadedHash !== currentFileHash) {
           appData = JSON.parse(currentFileHash);
-          try { localStorage.setItem('weekly_flow_etc_hash', currentFileHash); } catch (e) { }
+          try { localStorage.setItem('weekly_flow2_hash', currentFileHash); } catch (e) { }
         } else {
           appData = localData;
         }
         fixWeeksOrder();
         renderBoard();
       } else {
-        // default_flow_etc.json 파일을 서버에서 fetch해서 초기 데이터로 사용
-        const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + 'default_flow_etc.json';
+        // default_flow2.json 파일을 서버에서 fetch해서 초기 데이터로 사용
+        const jsonUrl = window.location.href.split('?')[0].replace(/[^/]+$/, '') + 'default_flow2.json';
         try {
           const res = await fetch(jsonUrl + '?_t=' + Date.now(), { cache: 'no-store' });
           if (res.status === 404) {
             // 파일 없음 → localStorage도 초기화하고 빈 상태로 시작
             try {
-              localStorage.removeItem('weekly_flow_etc_default');
-              localStorage.removeItem('weekly_flow_etc_hash');
+              localStorage.removeItem('weekly_flow2_default');
+              localStorage.removeItem('weekly_flow2_hash');
             } catch (e) { }
             appData = generateInitialData();
             fixWeeksOrder();
@@ -472,8 +509,8 @@
             if (!localData || loadedHash !== fileHash) {
               appData = fileData;
               try {
-                localStorage.setItem('weekly_flow_etc_hash', fileHash);
-                localStorage.setItem('weekly_flow_etc_default', fileHash);
+                localStorage.setItem('weekly_flow2_hash', fileHash);
+                localStorage.setItem('weekly_flow2_default', fileHash);
               } catch (e) { }
             } else {
               appData = localData;
@@ -484,8 +521,16 @@
           fixWeeksOrder();
           renderBoard();
         } catch (err) {
-          console.warn('default_flow_etc.json 로드 실패:', err);
-          appData = localData ? localData : generateInitialData();
+          console.warn('default_flow2.json 로드 실패:', err);
+          if (window.location.protocol === 'file:') {
+            try {
+              localStorage.removeItem('weekly_flow2_default');
+              localStorage.removeItem('weekly_flow2_hash');
+            } catch (e) { }
+            appData = generateInitialData();
+          } else {
+            appData = localData ? localData : generateInitialData();
+          }
           fixWeeksOrder();
           renderBoard();
         }
@@ -574,8 +619,25 @@
       }
     };
 
-    const saveToLocal = () => {
-        try { localStorage.setItem('weekly_flow_etc_default', JSON.stringify(appData)); } catch(e) {}
+    const getLocalTodayIso = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    };
+
+    const isTaskOverdue = (task, todayIso = getLocalTodayIso()) => {
+        if (!task || task.completed || !task.endDate) return false;
+        const d = toDateObj(task.endDate);
+        if (!d) return false;
+        return getFormattedDateString(d) < todayIso;
+    };
+
+    const saveToLocal = (markDirty = true) => {
+        try {
+            localStorage.setItem('weekly_flow2_default', JSON.stringify(appData));
+            if (markDirty) {
+                localStorage.setItem('weekly_flow2_dirty', '1');
+            }
+        } catch(e) {}
     };
 
     const getAffectedWeekIds = (task) => {
@@ -598,15 +660,17 @@
 
       let cellHTML = `<div class="cell-wrapper">`;
 
+      const todayIso = getLocalTodayIso();
       if (contTasks.length > 0) {
           cellHTML += `<div style="flex-grow: 1; position: relative; width: 100%; min-height: 20px;">`;
           contTasks.forEach(task => {
               const isSelected = selectedTaskIds.has(task.id);
+              const isOverdue = isTaskOverdue(task, todayIso);
               const endsHere = task.endDate && wBounds ? toDateObj(task.endDate) <= wBounds.end : true;
               cellHTML += `
                 <div class="task-extending task-extending-${task.id} ${isSelected ? 'selected' : ''}" style="position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: auto; pointer-events: none;">
                   <div class="task-line-container transition-all duration-300" style="top: 0; bottom: 0; pointer-events: none;">
-                      <div class="task-line ${task.completed ? 'completed' : 'active'}" style="top: 0; bottom: ${endsHere ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${task.id}')"></div>
+                      <div class="task-line ${task.completed ? 'completed' : isOverdue ? 'overdue' : 'active'}" style="top: 0; bottom: ${endsHere ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${task.id}')"></div>
                   </div>
                 </div>`;
           });
@@ -617,29 +681,35 @@
         const endsHere = task.endDate && wBounds ? toDateObj(task.endDate) <= wBounds.end : true;
         const is1WeekTask = task.weekId === week.id && endsHere;
         const isSelected = selectedTaskIds.has(task.id);
+        const isOverdue = isTaskOverdue(task, todayIso);
+        const lineStateClass = task.completed ? 'completed' : isOverdue ? 'overdue' : 'active';
+        const arrowStateClass = task.completed ? 'completed' : isOverdue ? 'overdue' : '';
 
         cellHTML += `
           <div data-task-id="${task.id}" class="task-element task-element-${task.id} ${isSelected ? 'selected' : ''}" style="position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; z-index: auto;">
             
             <div class="task-line-container transition-all duration-300" style="top: 0; bottom: ${is1WeekTask ? '0' : '-16px'}; pointer-events: none;">
                 <div class="arrow-drag top" style="pointer-events: auto;" onpointerdown="startArrowDrag(event, '${task.id}', 'start')">
-                  <div class="arrow-up ${task.completed ? 'completed' : ''}"></div>
+                  <div class="arrow-up ${arrowStateClass}"></div>
                 </div>
                 
-                <div class="task-line ${task.completed ? 'completed' : 'active'}" style="top: 7px; bottom: ${is1WeekTask ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${task.id}')"></div>
+                <div class="task-line ${lineStateClass}" style="top: 7px; bottom: ${is1WeekTask ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${task.id}')"></div>
                 
                 ${is1WeekTask ? `
                 <div class="arrow-drag bottom" style="pointer-events: auto;" onpointerdown="startArrowDrag(event, '${task.id}', 'end')">
-                  <div class="arrow-down ${task.completed ? 'completed' : ''}"></div>
+                  <div class="arrow-down ${arrowStateClass}"></div>
                 </div>` : ''}
             </div>
 
-            <div class="task-card task-card-target-${task.id} ${task.completed ? 'completed' : ''} ${isSelected ? 'selected-card' : ''}" oncontextmenu="handleContextMenu(event, '${task.id}')">
-              <div onpointerdown="startDrag(event, '${task.id}')" class="drag-handle ${task.completed ? 'completed' : ''}">${getIcon('grip')}</div>
-              <button onclick="deleteTask('${task.id}')" class="task-delete">${getIcon('x', 'width: 14px; height: 14px;')}</button>
-              <div class="task-content">
-                <button onclick="toggleCompletion('${task.id}')" class="task-check ${task.completed ? 'completed' : ''}">${task.completed ? getIcon('check', 'color: var(--emerald-500); width: 16px; height: 16px;') : getIcon('circle', 'color: var(--gray-300); width: 16px; height: 16px;')}</button>
-                <textarea oninput="handleInputUpdate(this, 'task', '${task.id}', 'title')" placeholder="업무 입력" rows="1" class="task-title ${task.completed ? 'completed' : ''}">${escapeHtml(task.title)}</textarea>
+            <div class="task-card-wrapper">
+              ${isOverdue ? `<span class="overdue-focus-badge" data-testid="overdue-focus-badge">일정 초과</span>` : ''}
+              <div class="task-card task-card-target-${task.id} ${task.completed ? 'completed' : ''} ${isOverdue ? 'overdue' : ''} ${isSelected ? 'selected-card' : ''}" ${isOverdue ? 'data-overdue="true"' : ''} oncontextmenu="handleContextMenu(event, '${task.id}')">
+                <div onpointerdown="startDrag(event, '${task.id}')" class="drag-handle ${task.completed ? 'completed' : ''}">${getIcon('grip')}</div>
+                <button onclick="deleteTask('${task.id}')" class="task-delete">${getIcon('x', 'width: 14px; height: 14px;')}</button>
+                <div class="task-content">
+                  <button onclick="toggleCompletion('${task.id}')" class="task-check ${task.completed ? 'completed' : ''}">${task.completed ? getIcon('check', 'color: var(--emerald-500); width: 16px; height: 16px;') : getIcon('circle', 'color: var(--gray-300); width: 16px; height: 16px;')}</button>
+                  <textarea oninput="handleInputUpdate(this, 'task', '${task.id}', 'title')" placeholder="업무 입력" rows="1" class="task-title ${task.completed ? 'completed' : ''}">${escapeHtml(task.title)}</textarea>
+                </div>
               </div>
             </div>
           </div>`;
@@ -651,12 +721,13 @@
           allCellTasks.forEach(t => {
               const endsHere = t.endDate && wBounds ? toDateObj(t.endDate) <= wBounds.end : true;
               const isSelected = selectedTaskIds.has(t.id);
+              const isOverdue = isTaskOverdue(t, todayIso);
               if (t.weekId === week.id && endsHere) return;
               cellHTML += `
                 <div class="task-tail-wrapper task-tail-${t.id} ${isSelected ? 'selected' : ''}" style="position: absolute; inset: 0; z-index: auto;">
                     <div class="task-line-container transition-all duration-300" style="top: -16px; bottom: ${endsHere ? '0' : '-16px'}; pointer-events: none;">
-                        <div class="task-line ${t.completed ? 'completed' : 'active'}" style="top: 0; bottom: ${endsHere ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${t.id}')"></div>
-                        ${endsHere ? `<div class="arrow-drag bottom" style="pointer-events: auto;" onpointerdown="startArrowDrag(event, '${t.id}', 'end')"><div class="arrow-down ${t.completed ? 'completed' : ''}"></div></div>` : ''}
+                        <div class="task-line ${t.completed ? 'completed' : isOverdue ? 'overdue' : 'active'}" style="top: 0; bottom: ${endsHere ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${t.id}')"></div>
+                        ${endsHere ? `<div class="arrow-drag bottom" style="pointer-events: auto;" onpointerdown="startArrowDrag(event, '${t.id}', 'end')"><div class="arrow-down ${t.completed ? 'completed' : isOverdue ? 'overdue' : ''}"></div></div>` : ''}
                     </div>
                 </div>`;
           });
@@ -832,8 +903,9 @@
       e.preventDefault(); e.stopPropagation();
       const task = appData.tasks.find(t => t.id === taskId);
       if (!task) return;
-      if (!selectedTaskIds.has(taskId)) selectTask(null, taskId);
-      arrowDragState = { isDragging: true, task, type, startX: e.clientX, startY: e.clientY, startTime: Date.now() };
+      const wasAlreadySelected = selectedTaskIds.has(taskId);
+      if (!wasAlreadySelected) selectTask(null, taskId);
+      arrowDragState = { isDragging: true, task, type, startX: e.clientX, startY: e.clientY, startTime: Date.now(), wasAlreadySelected };
       const guideline = document.getElementById('arrow-guideline');
       guideline.style.top = e.clientY + 'px'; guideline.style.display = 'block';
       pointerEvtRefs.move = (ev) => { if (arrowDragState.isDragging) guideline.style.top = ev.clientY + 'px'; };
@@ -851,7 +923,9 @@
       const dragDuration = Date.now() - arrowDragState.startTime;
       const dragDistance = Math.hypot(e.clientX - arrowDragState.startX, e.clientY - arrowDragState.startY);
       if (dragDuration < 300 && dragDistance < 10) {
-          selectTask(e, arrowDragState.task.id);
+          if (arrowDragState.wasAlreadySelected) {
+              selectTask(e, arrowDragState.task.id);
+          }
           arrowDragState = { isDragging: false }; return;
       }
       const dropZone = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-week-id]');
@@ -1050,7 +1124,7 @@
       appData.weeks = Array.from(mergedWeeks.values());
       appData.tasks = Array.from(mergedTasks.values());
       fixWeeksOrder();
-      saveToLocal(); renderBoard(); showMessage('데이터 병합 완료');
+      saveToLocal(); renderBoard();
       e.target.value = '';
     };
 
@@ -1060,39 +1134,100 @@
         try {
           let p; if(f.name.endsWith('.js')) p = new Function(`return ${ev.target.result.replace(/^window\.defaultFlowExData\s*=\s*/, '').replace(/;$/, '')}`)();
           else p = JSON.parse(ev.target.result);
-          if (p.members) { appData = p; fixWeeksOrder(); saveToLocal(); renderBoard(); showMessage('데이터 불러오기 완료'); }
+          if (p.members) { appData = p; fixWeeksOrder(); saveToLocal(); renderBoard(); }
         } catch (e) { showMessage('형식 오류'); }
       }; r.readAsText(f);
       e.target.value = '';
     };
 
     // ==========================================
-    // 다운로드 시 파일명 및 객체명 default_flow_etc 업데이트 (오타 수정됨)
+    // 다운로드 시 파일명 및 객체명 default_flow2 업데이트
     // ==========================================
     window.handleSaveDefaultFlow = async () => {
       saveToLocal();
       const appDataStr = JSON.stringify(appData);
       try {
-        const res = await fetch('/api/save-etc', {
+        const res = await fetch('/api/save-flow2', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: appDataStr
         });
         if (!res.ok) throw new Error('서버 응답 오류: ' + res.status);
-        try { localStorage.setItem('weekly_flow_etc_hash', appDataStr); } catch (e) { }
-        showMessage('✅ 서버에 저장되었습니다.\nRefresh 시 이 내용이 불러와집니다.');
+        try {
+          localStorage.setItem('weekly_flow2_hash', appDataStr);
+          localStorage.removeItem('weekly_flow2_dirty');
+        } catch (e) { }
+        showSaveDoneModal();
       } catch (err) {
         console.error('서버 저장 실패, 파일 다운로드로 폴백:', err);
         const jsContent = `window.defaultFlowExData = ${JSON.stringify(appData, null, 2)};`;
+        if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+          try {
+            await window.__PMBOK_SAVE_FILE__('default_flow2.js', jsContent, 'JavaScript Files', ['js']);
+            return;
+          } catch (e) { }
+        }
         const blob = new Blob([jsContent], { type: 'text/javascript;charset=utf-8' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'default_flow_etc.js'; a.click();
-        showMessage('⚠️ 서버 저장 실패\n파일(default_flow_etc.js)로 다운로드했습니다.\n\n오류: ' + err.message);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'default_flow2.js'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        showMessage('서버 저장 실패: ' + err.message);
       }
     };
 
-    window.handleExport = () => {
-      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `flow-${new Date().toISOString().slice(0,10)}.json`; a.click();
+    function showSaveDoneModal() {
+      const existing = document.getElementById('ypmbok-save-done-overlay');
+      if (existing) existing.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'ypmbok-save-done-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+      const card = document.createElement('div');
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-modal', 'true');
+      card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+      const msg = document.createElement('div');
+      msg.textContent = '저장 완료';
+      msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '확인';
+      btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+      const close = () => {
+        document.removeEventListener('keydown', onKey);
+        if (overlay.parentNode) overlay.remove();
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          close();
+        }
+      };
+      btn.addEventListener('click', close);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+      document.addEventListener('keydown', onKey);
+      card.appendChild(msg);
+      card.appendChild(btn);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+      btn.focus();
+    }
+
+    window.handleExport = async () => {
+      const fileName = 'default_flow2.json';
+      const jsonText = JSON.stringify(appData, null, 2);
+      if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+        try {
+          const res = await window.__PMBOK_SAVE_FILE__(fileName, jsonText, 'JSON Files', ['json']);
+          if (res && !res.ok && !res.canceled && res.error) showMessage('저장 실패: ' + res.error);
+          saveToLocal();
+          return;
+        } catch (err) {
+          showMessage('저장 실패: ' + (err.message || err));
+          return;
+        }
+      }
+      const blob = new Blob([jsonText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       saveToLocal();
     };
 

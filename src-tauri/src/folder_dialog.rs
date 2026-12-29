@@ -140,7 +140,7 @@ pub fn sanitize_default_filename(raw: &str) -> String {
     }
 }
 
-fn resolve_default_extension(filename: &str, filters: &[FileFilter]) -> Option<String> {
+pub fn resolve_default_extension(filename: &str, filters: &[FileFilter]) -> Option<String> {
     if let Some((_, ext)) = filename.rsplit_once('.') {
         let lower = ext.trim().to_ascii_lowercase();
         if !lower.is_empty() && lower.len() <= 16 && lower.chars().all(|c| c.is_ascii_alphanumeric())
@@ -153,6 +153,16 @@ fn resolve_default_extension(filename: &str, filters: &[FileFilter]) -> Option<S
         .and_then(|f| f.extensions.first())
         .map(|e| e.trim_start_matches('.').to_ascii_lowercase())
         .filter(|e| !e.is_empty())
+}
+
+/// Ensure the chosen path carries an appropriate extension if the user omitted it.
+pub fn ensure_extension(mut path: PathBuf, default_ext: Option<&str>) -> PathBuf {
+    if let Some(ext) = default_ext {
+        if path.extension().is_none() && !ext.is_empty() {
+            path.set_extension(ext);
+        }
+    }
+    path
 }
 
 #[cfg(target_os = "windows")]

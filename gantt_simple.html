@@ -1064,7 +1064,7 @@
         }
 
         // JS, JSON 저장 및 내보내기 로직 기능 개선 (기준일자 포함)
-        function exportData(type) {
+        async function exportData(type) {
             const clean = projectData.map(({startDate, endDate, ...rest}) => rest);
             
             // 기준일을 함께 저장하는 객체 구조로 변경
@@ -1076,11 +1076,26 @@
             const content = type === 'js' 
                 ? `window.default_gantt_simple = ${JSON.stringify(exportObj, null, 2)};` 
                 : JSON.stringify(exportObj, null, 2);
+            const ext = type === 'js' ? 'js' : 'json';
+            const fileName = type === 'js' ? 'default_gantt_simple.js' : 'gantt_simple.json';
+
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                try {
+                    const res = await window.__PMBOK_SAVE_FILE__(fileName, content, ext === 'js' ? 'JavaScript Files' : 'JSON Files', [ext]);
+                    if (res && !res.ok && !res.canceled && res.error) showMessage(`저장 실패: ${res.error}`, 'error');
+                    return;
+                } catch (err) {
+                    showMessage(`저장 실패: ${err.message || err}`, 'error');
+                    return;
+                }
+            }
                 
             const blob = new Blob([content], { type: 'text/plain' });
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); 
-            a.download = type === 'js' ? 'default_gantt_simple.js' : 'gantt_simple.json'; 
-            a.click();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; 
+            a.download = fileName; 
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
         async function handleFileUpload(e) {
@@ -1251,13 +1266,50 @@
                 });
                 if (!res.ok) throw new Error('서버 오류');
                 try { localStorage.setItem('gantt_simple_hash', dataStr); } catch (e) {}
-                showMessage('✅ 서버에 저장되었습니다.', 'success');
+                showSaveDoneModal();
             } catch (err) {
                 console.error('서버 저장 실패:', err);
                 exportData('json');
-                showMessage('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', 'error');
+                showMessage('서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.', 'error');
             }
         };
+
+        function showSaveDoneModal() {
+            const existing = document.getElementById('ypmbok-save-done-overlay');
+            if (existing) existing.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'ypmbok-save-done-overlay';
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card = document.createElement('div');
+            card.setAttribute('role', 'dialog');
+            card.setAttribute('aria-modal', 'true');
+            card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+            const msg = document.createElement('div');
+            msg.textContent = '저장 완료';
+            msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = '확인';
+            btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                if (overlay.parentNode) overlay.remove();
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape' || e.key === 'Enter') {
+                    e.preventDefault();
+                    close();
+                }
+            };
+            btn.addEventListener('click', close);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            document.addEventListener('keydown', onKey);
+            card.appendChild(msg);
+            card.appendChild(btn);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            btn.focus();
+        }
 
         window.onload = async () => {
             const startDateEl = document.getElementById('projectStartDate');
@@ -1312,7 +1364,13 @@
                         }
                     }
                 } catch (err) {
-                    if (localData) {
+                    if (window.location.protocol === 'file:') {
+                        try {
+                            localStorage.removeItem('gantt_simple_default');
+                            localStorage.removeItem('gantt_simple_hash');
+                        } catch (e) {}
+                        // Use default dummy data (matches exe 404 behavior)
+                    } else if (localData) {
                         if (Array.isArray(localData)) projectData = localData;
                         else if (localData.tasks) {
                             projectData = localData.tasks;

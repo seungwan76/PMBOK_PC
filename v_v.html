@@ -10,13 +10,14 @@
         body { font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background-color: #f8fafc; }
         @keyframes vv-spin { to { transform: rotate(360deg); } }
         .vv-spin { animation: vv-spin 1s linear infinite; }
-        .table-container { height: calc(100vh - 220px); overflow: auto; }
+        .table-container { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; overflow-x: scroll; overflow-y: auto; }
         
         /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 5px; border: 2px solid #e2e8f0; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        ::-webkit-scrollbar-corner { background: #e2e8f0; }
 
         /* Status Colors */
         .status-done { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
@@ -109,7 +110,7 @@
     </header>
 
     <!-- Main Table Area -->
-    <main class="flex-grow p-6 overflow-hidden bg-slate-50">
+    <main class="flex-1 min-h-0 flex flex-col p-6 overflow-hidden bg-slate-50">
         <div class="bg-white border border-slate-200 rounded-xl shadow-md table-container">
             <table id="main-table" class="w-full text-sm text-left whitespace-nowrap border-separate border-spacing-0">
                 <thead id="table-head" class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-40 shadow-sm text-center"></thead>
@@ -125,7 +126,7 @@
                 <div><h2 class="text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="w-5 h-5 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>신뢰성 시험 상태 일괄 설정</h2></div>
                 <button id="btn-close-rel" class="text-slate-400 hover:text-red-500 transition-colors p-1"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
-            <div class="flex-grow p-4 overflow-auto bg-slate-100/50">
+            <div class="flex-1 min-h-0 p-4 overflow-auto bg-slate-100/50">
                 <table id="reliability-table" class="w-full text-sm text-left whitespace-nowrap bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden">
                     <thead class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm text-center">
                         <tr><th class="px-3 py-3 border-b border-r w-12 text-center">NO</th><th class="px-3 py-3 border-b border-r w-48 font-bold sticky left-0 bg-slate-100 z-20 shadow-[inset_-1px_0_0_#e2e8f0]">모델명</th><th class="px-3 py-3 border-b border-r text-center bg-teal-50/50">정적 시험</th><th class="px-3 py-3 border-b border-r text-center bg-sky-50/50">동적 단위</th><th class="px-3 py-3 border-b border-r text-center bg-sky-50/50">동적 통합</th><th class="px-3 py-3 border-b text-center bg-sky-50/50">동적 시스템</th></tr>
@@ -147,7 +148,7 @@
                 <div><h2 class="text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>목표일 설정</h2></div>
                 <button id="btn-close-sch" class="text-slate-400 hover:text-red-500 transition-colors p-1"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
-            <div class="flex-grow p-4 overflow-auto bg-slate-100/50">
+            <div class="flex-1 min-h-0 p-4 overflow-auto bg-slate-100/50">
                 <table class="w-full text-sm text-left whitespace-nowrap bg-white border border-slate-200 shadow-sm border-separate border-spacing-0">
                     <thead id="sch-thead" class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-20 shadow-sm text-center"></thead>
                     <tbody id="schedule-modal-body" class="divide-y divide-slate-200"></tbody>
@@ -324,7 +325,13 @@
                     if (useData.headerGroups) headerGroups = useData.headerGroups;
                 }
             } catch (err) {
-                if (localData) {
+                if (window.location.protocol === 'file:') {
+                    try {
+                        localStorage.removeItem('vv_data');
+                        localStorage.removeItem('vv_hash');
+                    } catch (e) {}
+                    initDefaultModules();
+                } else if (localData) {
                     if (localData.moduleData) moduleData = localData.moduleData;
                     if (localData.headerGroups) headerGroups = localData.headerGroups;
                 } else {
@@ -540,8 +547,15 @@
                 sel.replaceWith(span);
             });
             const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>V&V 신뢰성 현황</title><style>body{font-family:sans-serif;padding:40px;background:#f8fafc;}table{width:100%;border-collapse:collapse;background:white;border:1px solid #e2e8f0;}th{background:#f1f5f9;padding:12px;border:1px solid #e2e8f0;}td{border:1px solid #e2e8f0;padding:10px;text-align:center;}</style></head><body><h1>신뢰성 시험 현황 보고서</h1>${table.outerHTML}</body></html>`;
+            const htmlFileName = `Reliability_Report_${formatDate(new Date())}.html`;
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                window.__PMBOK_SAVE_FILE__(htmlFileName, html, 'HTML Files', ['html']).then(res => {
+                    if (res && !res.ok && !res.canceled && res.error) showToast(`저장 실패: ${res.error}`, true);
+                }).catch(err => showToast(`저장 실패: ${err.message || err}`, true));
+                return;
+            }
             const blob = new Blob([html], { type: 'text/html' });
-            const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `Reliability_Report_${formatDate(new Date())}.html`;
+            const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = htmlFileName;
             document.body.appendChild(link); link.click(); document.body.removeChild(link);
         }
 
@@ -564,17 +578,54 @@
                     localStorage.setItem('vv_hash', dataStr);
                     localStorage.setItem('vv_data', dataStr);
                 } catch (e) {}
-                showToast('✅ 서버에 성공적으로 저장되었습니다. (default_vv.json)');
                 btn.innerHTML = originalHtml;
+                showSaveDoneModal();
             } catch (err) {
                 console.error('서버 저장 실패:', err);
-                showToast('⚠️ 서버 저장 실패: ' + err.message, true);
+                showToast('서버 저장 실패: ' + err.message, true);
                 btn.innerHTML = '<svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18" /><polyline points="14,24 20,30 34,16" /></svg>';
             }
         }
 
+        function showSaveDoneModal() {
+            const existing = document.getElementById('ypmbok-save-done-overlay');
+            if (existing) existing.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'ypmbok-save-done-overlay';
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card = document.createElement('div');
+            card.setAttribute('role', 'dialog');
+            card.setAttribute('aria-modal', 'true');
+            card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+            const msg = document.createElement('div');
+            msg.textContent = '저장 완료';
+            msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = '확인';
+            btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                if (overlay.parentNode) overlay.remove();
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape' || e.key === 'Enter') {
+                    e.preventDefault();
+                    close();
+                }
+            };
+            btn.addEventListener('click', close);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            document.addEventListener('keydown', onKey);
+            card.appendChild(msg);
+            card.appendChild(btn);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            btn.focus();
+        }
+
         // 저장 기능 2: JSON 형식 파일로 다운로드 (다른이름으로 저장)
-        function exportJSON() {
+        async function exportJSON() {
             const exportData = {
                 headerGroups: headerGroups,
                 moduleData: moduleData,
@@ -585,19 +636,44 @@
                 }
             };
             const jsonContent = JSON.stringify(exportData, null, 4);
+            const fileName = 'default_vv.json';
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                try {
+                    const res = await window.__PMBOK_SAVE_FILE__(fileName, jsonContent, 'JSON Files', ['json']);
+                    if (res && !res.ok && !res.canceled && res.error) showToast(`저장 실패: ${res.error}`, true);
+                    return;
+                } catch (err) {
+                    showToast(`저장 실패: ${err.message || err}`, true);
+                    return;
+                }
+            }
             const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = `v_v_${formatDate(new Date())}.json`;
+            link.href = url;
+            link.download = fileName;
             document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
-        function exportDefaultJS() {
+        async function exportDefaultJS() {
             const jsContent = `// Baseline Data\nwindow.default_vv_data = ${JSON.stringify(moduleData, null, 4)};\nwindow.header_groups = ${JSON.stringify(headerGroups, null, 4)};`;
+            if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+                try {
+                    const res = await window.__PMBOK_SAVE_FILE__('default_vv.js', jsContent, 'JavaScript Files', ['js']);
+                    if (res && !res.ok && !res.canceled && res.error) showToast(`저장 실패: ${res.error}`, true);
+                    return;
+                } catch (err) {
+                    showToast(`저장 실패: ${err.message || err}`, true);
+                    return;
+                }
+            }
             const blob = new Blob([jsContent], { type: "text/javascript;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob); link.download = "default_vv.js";
+            link.href = url; link.download = "default_vv.js";
             document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
         // --- File Import Logic (CSV, JS, JSON) ---

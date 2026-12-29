@@ -110,7 +110,7 @@
             <button class="nav-btn" id="todayBtn">오늘</button>
         </div>
         <div class="month-title-wrap">
-            <svg id="saveIcon" style="width:32px;height:32px;transition:all 0.15s;outline:none;flex-shrink:0;" title="서버에 저장 (default_wcalender.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="saveIcon" style="width:32px;height:32px;transition:all 0.15s;outline:none;flex-shrink:0;" title="서버에 저장 (default_wcalendar.json)" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="8" y="10" width="32" height="32" rx="4"/>
                 <line x1="16" y1="4" x2="16" y2="14"/>
                 <line x1="32" y1="4" x2="32" y2="14"/>
@@ -283,7 +283,7 @@ async function init() {
 
     var applyData = null;
     try {
-        var res = await fetch('default_wcalender.json?_t=' + Date.now(), { cache: 'no-store' });
+        var res = await fetch('default_wcalendar.json?_t=' + Date.now(), { cache: 'no-store' });
         if (res.status === 404) {
             try {
                 localStorage.removeItem('wcalender_data');
@@ -306,7 +306,15 @@ async function init() {
             applyData = localData;
         }
     } catch (e) {
-        applyData = localData;
+        if (window.location.protocol === 'file:') {
+            try {
+                localStorage.removeItem('wcalender_data');
+                localStorage.removeItem('wcalender_hash');
+            } catch (e2) {}
+            applyData = null;
+        } else {
+            applyData = localData;
+        }
     }
 
     if (applyData) {
@@ -632,14 +640,51 @@ async function saveData() {
             } catch (e) {}
             DOM.saveIcon.style.transform = 'scale(1.5)';
             setTimeout(function() { DOM.saveIcon.style.transform = 'none'; }, 200);
-            showToast('✅ 서버에 저장되었습니다 (default_wcalender.json)');
+            showSaveDoneModal();
             return;
         }
     } catch (e) {}
     var ds = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
-    var a = document.createElement('a'); a.setAttribute('href', ds); a.setAttribute('download', 'default_wcalender.json');
+    var a = document.createElement('a'); a.setAttribute('href', ds); a.setAttribute('download', 'default_wcalendar.json');
     document.body.appendChild(a); a.click(); a.remove();
-    showToast('⚠️ 서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.');
+    showToast('서버 저장 실패 - 로컬 JSON으로 다운로드했습니다.');
+}
+
+function showSaveDoneModal() {
+    var existing = document.getElementById('ypmbok-save-done-overlay');
+    if (existing) existing.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'ypmbok-save-done-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var card = document.createElement('div');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.style.cssText = 'background:#ffffff;color:#1e293b;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.18);width:260px;max-width:100%;padding:22px 20px 18px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;';
+    var msg = document.createElement('div');
+    msg.textContent = '저장 완료';
+    msg.style.cssText = 'font-size:15px;font-weight:700;color:#1e293b;margin-bottom:16px;letter-spacing:-0.01em;';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '확인';
+    btn.style.cssText = 'min-width:84px;height:34px;padding:0 18px;border:1px solid #334155;border-radius:6px;background:#334155;color:#ffffff;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;outline:none;';
+    var close = function() {
+        document.removeEventListener('keydown', onKey);
+        if (overlay.parentNode) overlay.remove();
+    };
+    var onKey = function(e) {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+            e.preventDefault();
+            close();
+        }
+    };
+    btn.addEventListener('click', close);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey);
+    card.appendChild(msg);
+    card.appendChild(btn);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    btn.focus();
 }
 
 /* ===== Events ===== */
@@ -649,14 +694,27 @@ function bindEvents(){
     DOM.todayBtn.addEventListener('click',function(){state.currentDate=new Date();render();});
     DOM.saveIcon.addEventListener('click',saveData);
     DOM.toggleStickyIcon.addEventListener('click',function(){state.showStickies=!state.showStickies;updateStickyIcon();saveToLocal();render();});
-    document.getElementById('exportWCalBtn').addEventListener('click', function() {
+    document.getElementById('exportWCalBtn').addEventListener('click', async function() {
         var now = new Date();
         var dStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-        var blob = new Blob([JSON.stringify(getPayload(), null, 2)], { type: 'application/json;charset=utf-8' });
+        var fileName = 'default_wcalendar.json';
+        var jsonText = JSON.stringify(getPayload(), null, 2);
+        if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
+            try {
+                var res = await window.__PMBOK_SAVE_FILE__(fileName, jsonText, 'JSON Files', ['json']);
+                if (res && !res.ok && !res.canceled && res.error) showToast('저장 실패: ' + res.error, true);
+                return;
+            } catch (err) {
+                showToast('저장 실패: ' + (err.message || err), true);
+                return;
+            }
+        }
+        var blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
         var url = URL.createObjectURL(blob);
-        var a = document.createElement('a'); a.href = url; a.download = 'wcalender-' + dStr + '.json';
-        a.click(); URL.revokeObjectURL(url);
-        showToast('JSON 파일로 내보냈습니다.');
+        var a = document.createElement('a'); a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+        // exported silently
     });
     document.getElementById('importWCalBtn').addEventListener('click', function() {
         document.getElementById('importWCalInput').click();
@@ -779,30 +837,33 @@ function bindEvents(){
         if(currentMemoId) state.memos=state.memos.filter(function(m){return m.id!==currentMemoId;});
         closeMemoModal(); saveToLocal(); render();
     });
-    /* 일간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
-    DOM.memoTextarea.addEventListener('contextmenu', function(e) {
-        var sel = window.getSelection();
-        if (sel.rangeCount > 0 && !sel.isCollapsed) {
-            var range = sel.getRangeAt(0);
-            if (DOM.memoTextarea.contains(range.commonAncestorContainer)) {
-                e.preventDefault();
-                document.execCommand('strikeThrough', false, null);
+    /* 일간/월간 메모 Sticky Note 텍스트 선택 후 우클릭 또는 Ctrl+5 시 취소선 토글 */
+    function bindStrikeShortcuts(editorEl) {
+        function toggleStrike() {
+            var sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+                var range = sel.getRangeAt(0);
+                if (editorEl.contains(range.commonAncestorContainer)) {
+                    document.execCommand('strikeThrough', false, null);
+                    return true;
+                }
             }
+            return false;
         }
-    });
-
-
-    /* 월간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
-    DOM.monthStickyTextarea.addEventListener('contextmenu', function(e) {
-        var sel = window.getSelection();
-        if (sel.rangeCount > 0 && !sel.isCollapsed) {
-            var range = sel.getRangeAt(0);
-            if (DOM.monthStickyTextarea.contains(range.commonAncestorContainer)) {
-                e.preventDefault();
-                document.execCommand('strikeThrough', false, null);
+        editorEl.addEventListener('contextmenu', function(e) {
+            if (toggleStrike()) e.preventDefault();
+        });
+        editorEl.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '5' || e.code === 'Digit5' || e.code === 'Numpad5')) {
+                if (toggleStrike()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
             }
-        }
-    });
+        });
+    }
+    bindStrikeShortcuts(DOM.memoTextarea);
+    bindStrikeShortcuts(DOM.monthStickyTextarea);
 }
 
 init();

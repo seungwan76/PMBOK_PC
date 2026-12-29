@@ -13,9 +13,11 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
-use crate::state::AppState;
+use crate::state::{write_file_atomic_async, AppState};
 
-const MAX_BODY_BYTES: usize = 100 * 1024 * 1024; // 100 MB (matches server.js)
+// Route-specific body limits
+const LIMIT_CONTROL_BYTES: usize = 1 * 1024 * 1024; // 1 MB
+const LIMIT_DATA_BYTES: usize = 50 * 1024 * 1024; // 50 MB
 
 /// Embedded default JSON fallbacks (used only when the file does not exist in DATA_DIR).
 /// Runtime user data files (`default*.json`, `calender_sticky.json`) are intentionally
@@ -79,7 +81,7 @@ fn safe_resolve_relative_path(root: &Path, raw_rel: &str) -> Option<PathBuf> {
     Some(root.join(clean_rel))
 }
 
-/// Common save helper matching `saveJsonFile(req, res, filename, validator)` in `server.js`.
+/// Atomic JSON save helper with blocking offload for large payloads.
 async fn save_json_file<F>(
     state: Arc<AppState>,
     filename: &'static str,
@@ -96,16 +98,16 @@ where
         );
     }
 
-    let data_dir = state.get_data_dir();
-    if let Err(err) = tokio::fs::create_dir_all(&data_dir).await {
-        return json_no_cache_value(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            json!({ "ok": false, "error": err.to_string() }),
-        );
-    }
-
-    let json_text = match serde_json::to_string_pretty(&payload) {
-        Ok(s) => s,
+    let json_bytes = match tokio::task::spawn_blocking(move || serde_json::to_vec_pretty(&payload))
+        .await
+    {
+        Ok(Ok(b)) => b,
+        Ok(Err(err)) => {
+            return json_no_cache_value(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({ "ok": false, "error": err.to_string() }),
+            );
+        }
         Err(err) => {
             return json_no_cache_value(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -114,8 +116,9 @@ where
         }
     };
 
-    let target_file = data_dir.join(filename);
-    if let Err(err) = tokio::fs::write(&target_file, json_text.as_bytes()).await {
+    let size = json_bytes.len();
+    let target_file = state.get_data_dir().join(filename);
+    if let Err(err) = write_file_atomic_async(&target_file, json_bytes).await {
         return json_no_cache_value(
             StatusCode::INTERNAL_SERVER_ERROR,
             json!({ "ok": false, "error": err.to_string() }),
@@ -124,8 +127,7 @@ where
 
     let now = Local::now().format("%H:%M:%S");
     println!(
-        "[{now}] {filename} saved ({} bytes) -> {}",
-        json_text.len(),
+        "[{now}] {filename} saved ({size} bytes) -> {}",
         target_file.display()
     );
 
@@ -197,7 +199,7 @@ async fn api_status(State(state): State<Arc<AppState>>) -> Response {
 }
 
 async fn save_calendar(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
-    save_json_file(s, "default_calender.json", d, validate_members).await
+    save_json_file(s, "default_calendar.json", d, validate_members).await
 }
 
 async fn save_calendar_sticky(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
@@ -208,8 +210,8 @@ async fn save_flow(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Resp
     save_json_file(s, "default_flow.json", d, validate_members).await
 }
 
-async fn save_flow_etc(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
-    save_json_file(s, "default_flow_etc.json", d, validate_members).await
+async fn save_flow2(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
+    save_json_file(s, "default_flow2.json", d, validate_members).await
 }
 
 async fn save_gantt(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
@@ -251,7 +253,7 @@ async fn save_index(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Res
 }
 
 async fn save_wcalendar(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
-    save_json_file(s, "default_wcalender.json", d, validate_none).await
+    save_json_file(s, "default_wcalendar.json", d, validate_none).await
 }
 
 /// Serves `*.json` files from `DATA_DIR` first, falling back to embedded defaults.
@@ -310,16 +312,19 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::OPTIONS])
         .allow_headers(Any);
 
-    Router::new()
+    let control_routes = Router::new()
         .route("/api/status", get(api_status))
+        .layer(DefaultBodyLimit::max(LIMIT_CONTROL_BYTES));
+
+    let data_routes = Router::new()
         // Calendar & Calendar Sticky (POST legacy + PUT /api/* standard)
         .route("/save_calendar", post(save_calendar))
         .route("/api/save-calendar", put(save_calendar))
         .route("/save_calendar_sticky", post(save_calendar_sticky))
         .route("/api/save-calendar-sticky", put(save_calendar_sticky))
-        // Flow & Flow Etc
+        // Flow & Flow2
         .route("/api/save", put(save_flow))
-        .route("/api/save-etc", put(save_flow_etc))
+        .route("/api/save-flow2", put(save_flow2))
         // Gantt & Simple Gantt
         .route("/api/save-gantt", put(save_gantt))
         .route("/api/save-gantt-simple", put(save_gantt_simple))
@@ -334,9 +339,13 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         // W-Calendar (POST legacy + PUT /api/* standard)
         .route("/save_wcalendar", post(save_wcalendar))
         .route("/api/save-wcalendar", put(save_wcalendar))
+        .layer(DefaultBodyLimit::max(LIMIT_DATA_BYTES));
+
+    Router::new()
+        .merge(control_routes)
+        .merge(data_routes)
         // Dynamic JSON loader (DATA_DIR first, then embedded fallback)
         .route("/{*path}", get(get_json_fallback))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(cors)
         .with_state(state)
 }

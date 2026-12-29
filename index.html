@@ -89,8 +89,10 @@
     }
 
     /* Colors for each app */
+    .app-dashboard { color: #c98bb9; }
     .app-gantt { color: #6b8fd4; }
     .app-flow { color: #d99a6c; }
+    .app-flow2 { color: #d98276; }
     .app-calender { color: #d67474; }
     .app-glist { color: #87b078; }
     .app-memo { color: #d6ca74; }
@@ -123,6 +125,18 @@
   <script>
     // App definitions with SVGs
     const appDefs = {
+      dashboard: {
+        id: 'dashboard',
+        name: 'Dashboard',
+        url: 'dashboard.html',
+        className: 'app-dashboard',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="6" width="15" height="19" rx="3" />
+                <rect x="27" y="6" width="15" height="11" rx="3" />
+                <rect x="27" y="23" width="15" height="19" rx="3" />
+                <rect x="6" y="31" width="15" height="11" rx="3" />
+              </svg>`
+      },
       gantt: {
         id: 'gantt',
         name: 'Gantt Chart',
@@ -150,6 +164,22 @@
                 <line x1="12" y1="20" x2="12" y2="28" />
                 <polyline points="8,24 12,28 16,24" />
                 <line x1="36" y1="20" x2="36" y2="28" />
+              </svg>`
+      },
+      flow2: {
+        id: 'flow2',
+        name: 'Weekly Flow2',
+        url: 'flow2.html',
+        className: 'app-flow2',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="8" width="12" height="12" rx="2" />
+                <rect x="30" y="8" width="12" height="12" rx="2" />
+                <circle cx="12" cy="34" r="6" />
+                <rect x="30" y="28" width="12" height="12" rx="2" />
+                <line x1="18" y1="14" x2="30" y2="14" />
+                <line x1="12" y1="20" x2="12" y2="28" />
+                <line x1="18" y1="34" x2="26" y2="34" />
+                <polyline points="22,30 26,34 22,38" />
               </svg>`
       },
       calender: {
@@ -263,11 +293,13 @@
       }
     };
 
-    // Default order (wcalender는 타이틀 클릭으로 진입)
-    const defaultOrder = ['gantt', 'flow', 'calender', 'glist', 'memo', 'gantt_simple', 'list', 'vv', 'wscrum'];
+    // Default order (matches Navigation menu; wcalender는 APPLICATIONS 타이틀 클릭으로 진입)
+    const defaultOrder = ['dashboard', 'gantt', 'flow', 'flow2', 'glist', 'memo', 'calender', 'gantt_simple', 'list', 'vv', 'wscrum'];
     let currentOrder = [];
 
     const gridEl = document.getElementById('app-grid');
+
+    let isSortableDragging = false;
 
     function renderApps(order) {
       gridEl.innerHTML = '';
@@ -285,12 +317,23 @@
           <div class="name">${app.name}</div>
         `;
         
-        // Make sure clicking goes to URL, unless we were dragging
+        // Only treat as drag when pointer actually moves > 6px while pressed (fixes fast-click ignored bug)
+        let startX = 0;
+        let startY = 0;
         let isDragging = false;
-        el.addEventListener('mousedown', () => { isDragging = false; });
-        el.addEventListener('mousemove', () => { isDragging = true; });
+        el.addEventListener('pointerdown', (e) => {
+          startX = e.clientX;
+          startY = e.clientY;
+          isDragging = false;
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (e.buttons === 0) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+            isDragging = true;
+          }
+        });
         el.addEventListener('click', (e) => {
-          if (isDragging) {
+          if (isDragging || isSortableDragging) {
             e.preventDefault();
           }
         });
@@ -301,8 +344,15 @@
 
     let saveTimeout = null;
 
+    function notifyNavOrderChanged() {
+      try {
+        window.dispatchEvent(new CustomEvent('pmbok-nav-order-changed', { detail: currentOrder.slice() }));
+      } catch (e) {}
+    }
+
     function saveOrderLocal() {
       try { localStorage.setItem('index_order_data', JSON.stringify(currentOrder)); } catch (e) {}
+      notifyNavOrderChanged();
     }
 
     async function saveOrder() {
@@ -325,8 +375,16 @@
 
     function normalizeOrder(data) {
       if (Array.isArray(data) && data.length > 0) {
-        const newOrder = data.filter(id => appDefs[id]);
-        const missing = defaultOrder.filter(id => !newOrder.includes(id));
+        const seen = new Set();
+        const newOrder = [];
+        for (const rawId of data) {
+          const id = rawId === 'flow_etc' ? 'flow2' : rawId;
+          if (appDefs[id] && !seen.has(id)) {
+            seen.add(id);
+            newOrder.push(id);
+          }
+        }
+        const missing = defaultOrder.filter(id => !seen.has(id));
         return [...newOrder, ...missing];
       }
       return [...defaultOrder];
@@ -366,17 +424,31 @@
         }
       } catch (err) {
         console.warn('Could not load index.json, using fallback:', err);
-        currentOrder = normalizeOrder(localData);
+        if (window.location.protocol === 'file:') {
+          try {
+            localStorage.removeItem('index_order_data');
+            localStorage.removeItem('index_order_hash');
+          } catch (e) {}
+          currentOrder = [...defaultOrder];
+        } else {
+          currentOrder = normalizeOrder(localData);
+        }
       }
       
       renderApps(currentOrder);
+      notifyNavOrderChanged();
       
       // Initialize Sortable
       new Sortable(gridEl, {
         animation: 150,
         ghostClass: 'sortable-ghost',
         dragClass: 'sortable-drag',
+        fallbackTolerance: 6,
+        onStart: function () {
+          isSortableDragging = true;
+        },
         onEnd: function (evt) {
+          setTimeout(() => { isSortableDragging = false; }, 0);
           // Re-calculate currentOrder based on DOM
           const itemEls = gridEl.querySelectorAll('.app-item');
           const newOrder = Array.from(itemEls).map(el => el.dataset.id);
@@ -388,7 +460,7 @@
             if (saveTimeout) clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
               saveOrder();
-            }, 1000);
+            }, 250);
           }
         }
       });

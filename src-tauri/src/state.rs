@@ -1,4 +1,6 @@
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -88,4 +90,40 @@ impl AppState {
             *guard = Some(dir);
         }
     }
+}
+
+/// Atomic file write (temp file in same folder -> rename) to prevent corruption on crash.
+pub fn write_file_atomic_sync(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = target.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let file_name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("data");
+    let tmp_path = target.with_file_name(format!(".{file_name}.tmp.{}.{}", std::process::id(), seq));
+    fs::write(&tmp_path, bytes)?;
+    if let Err(e) = fs::rename(&tmp_path, target) {
+        let _ = fs::remove_file(target);
+        if let Err(e2) = fs::rename(&tmp_path, target) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(if e2.kind() != std::io::ErrorKind::Other {
+                e2
+            } else {
+                e
+            });
+        }
+    }
+    Ok(())
+}
+
+pub async fn write_file_atomic_async(target: &Path, bytes: Vec<u8>) -> std::io::Result<()> {
+    let target = target.to_path_buf();
+    tokio::task::spawn_blocking(move || write_file_atomic_sync(&target, &bytes))
+        .await
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?
 }
